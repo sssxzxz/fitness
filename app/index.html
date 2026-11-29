@@ -13,7 +13,7 @@
 <body>
 <div id="app">
   <aside id="side">
-    <header class="brand"><b>身体观察</b><span>3D 解剖 · 肌肉确认 · 不适记录 · <span id="ver">v1.6</span></span></header>
+    <header class="brand"><b>身体观察</b><span>3D 解剖 · 肌肉确认 · 不适记录 · <span id="ver">v1.7</span></span></header>
     <nav class="tabs" id="tabs">
       <button data-tab="layers" class="on">图层</button>
       <button data-tab="focus">肌肉</button>
@@ -44,7 +44,7 @@
         <div class="touch">单指：旋转 · 双指：平移 / 缩放<br>单击选中 · 双击聚焦 · 长按飞到结构<br>左侧工具栏：隐藏 / 淡化工具、层次、搜索、绘图、撤销、重置</div></div>
     </section>
     <section class="pane" id="pane-focus">
-      <p class="hint">头颈与躯干重点肌肉。点击查看确认动作并在模型中高亮。</p>
+      <p class="hint">头颈、躯干、上肢、下肢的重点肌肉（按部位分组，点标题可折叠）。点击查看确认动作并在模型中高亮。</p>
       <div id="focusList"></div>
       <details class="redflags"><summary>⚠ 需要就医的信号</summary><ul id="redFlags"></ul></details>
     </section>
@@ -82,7 +82,7 @@
     <div id="toolbar">
       <button data-view="front" title="正面">前</button><button data-view="back" title="背面">后</button>
       <button data-view="left" title="左侧（身体左侧）">左</button><button data-view="right" title="右侧（身体右侧）">右</button>
-      <button data-view="head" title="头颈特写">头颈</button><button data-view="trunk" title="躯干特写">躯干</button>
+      <button data-view="head" title="头颈特写">头颈</button><button data-view="trunk" title="躯干特写">躯干</button><button data-view="arm" title="上肢特写（右臂）">上肢</button><button data-view="leg" title="下肢特写">下肢</button>
     </div>
     <div id="vtools">
       <div class="vgroup">
@@ -192,6 +192,7 @@
 <script src="data/tests-detail.js"></script>
 <script src="data/exercises.js"></script>
 <script src="data/care.js"></script>
+<script src="data/muscles-limbs.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

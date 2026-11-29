@@ -25,7 +25,8 @@ const SYSTEMS = [
   { key: 'lymphoid', zh: '淋巴', en: 'Lymphoid', color: 0x7cb342 },
 ];
 const SYS = Object.fromEntries(SYSTEMS.map(s => [s.key, s]));
-const REGION_COLOR = { '头部': '#ce93d8', '颈部': '#4fb3ff', '胸部': '#ffb74d', '腹部': '#81c784', '背部': '#ef9a9a' };
+const REGION_COLOR = { '头部': '#ce93d8', '颈部': '#4fb3ff', '胸部': '#ffb74d', '腹部': '#81c784', '背部': '#ef9a9a',
+  '肩部': '#ffd54f', '上臂': '#ff8a65', '前臂与手': '#f06292', '髋部与骨盆': '#4db6ac', '大腿': '#9575cd', '小腿与足': '#7986cb' };
 const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth <= 820;
 
 // 个人设置（保存在浏览器）
@@ -317,6 +318,9 @@ function view(name) {
   if (name === 'right') dir.set(-1, 0, 0);
   if (name === 'head') { t.y = bodyBox.min.y + h * 0.88; d = h * 0.45; dir.set(0.5, 0.1, 1).normalize(); }
   if (name === 'trunk') { t.y = bodyBox.min.y + h * 0.66; d = h * 0.8; dir.set(0.35, 0.05, 1).normalize(); }
+  if (name === 'arm') { const bx = new THREE.Box3(); meshes.filter(m => m.userData.side === 'r' && /^(Humerus|Radius|Ulna)$/.test(m.userData.base)).forEach(m => bx.expandByObject(m));
+    if (!bx.isEmpty()) { bx.getCenter(t); t.y -= (bx.max.y - bx.min.y) * 0.15; d = (bx.max.y - bx.min.y) * 2.7; } else { t.y = bodyBox.min.y + h * 0.6; d = h * 0.7; } dir.set(Math.sign(t.x - c.x || -1) * 1.3, 0.05, 1).normalize(); }
+  if (name === 'leg') { t.y = bodyBox.min.y + h * 0.25; d = h * 1.3; dir.set(0.25, 0.02, 1).normalize(); }
   tween(t, t.clone().add(dir.multiplyScalar(d)));
 }
 function orbitBy(dTheta, dPhi) {
@@ -578,7 +582,7 @@ function showInfoForMesh(m, whole = false) {
       <button data-a="focus">聚焦</button><button data-a="hideGroup">隐藏同组</button>${e ? '<button data-a="all">高亮整块肌肉</button>' : ''}
       <button data-a="log" class="primary">记录不适</button>
     </div>
-    ${e ? entryHTML(e) : (u.sys === 'muscular' ? '<p class="hint">该结构暂无确认动作数据（第一版覆盖头颈与躯干的重点肌肉）。</p>' : '')}
+    ${e ? entryHTML(e) : (u.sys === 'muscular' ? '<p class="hint">该结构暂无确认动作数据（目前覆盖头颈、躯干、上肢、下肢的重点肌肉，手足小肌肉和面部表情肌待补）。</p>' : '')}
     ${u.sys === 'muscular' ? exercisesForBase(u.base) : ''}
     ${defHTML(u.base)}`);
   $('#infoBody .acts').onclick = ev => {
@@ -633,8 +637,9 @@ function buildLayers() {
 // ───────── focus pane ─────────
 function buildFocus() {
   const regions = [...new Set(MUSCLES.map(m => m.region))];
-  $('#focusList').innerHTML = regions.map(r => `<div class="region"><h4>${r}</h4>${MUSCLES.filter(m => m.region === r).map(m =>
-    `<button class="item" data-id="${m.id}"><span class="dot" style="background:${REGION_COLOR[r]}"></span>${esc(m.zh)}<small class="en-txt">${esc(m.en)}</small></button>`).join('')}</div>`).join('');
+  $('#focusList').innerHTML = regions.map(r => { const list = MUSCLES.filter(m => m.region === r);
+    return `<details class="region" open><summary><h4>${r} <small>${list.length}</small></h4></summary>${list.map(m =>
+    `<button class="item" data-id="${m.id}"><span class="dot" style="background:${REGION_COLOR[r] || '#aaa'}"></span>${esc(m.zh)}<small class="en-txt">${esc(m.en)}</small></button>`).join('')}</details>`; }).join('');
   $('#focusList').onclick = e => { const b = e.target.closest('.item'); if (b) { selectEntry(MUSCLES.find(m => m.id === b.dataset.id)); closeSideMobile(); } };
   $('#redFlags').innerHTML = window.RED_FLAGS.map(t => `<li>${esc(t)}</li>`).join('');
 }

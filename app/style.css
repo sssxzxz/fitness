@@ -22,7 +22,8 @@ select,input,textarea{background:var(--bg);border:1px solid var(--line);border-r
 .layer .sw{width:14px;height:14px;border-radius:3px}
 .layer small{color:var(--mut);display:block;font-size:11px}
 .layer input[type=range]{width:70px}
-.region h4{margin:12px 0 4px;color:var(--mut);font-size:12px;letter-spacing:1px}
+.region h4{margin:12px 0 4px;color:var(--mut);font-size:12px;letter-spacing:1px;display:inline}
+.region>summary{cursor:pointer;list-style:none;padding:4px 0}.region>summary::-webkit-details-marker{display:none}.region>summary::before{content:"▾ ";color:var(--mut);font-size:11px}.region:not([open])>summary::before{content:"▸ "}.region h4 small{opacity:.6;margin-left:4px}
 .item{display:block;width:100%;text-align:left;background:none;border:none;border-radius:6px;padding:6px 8px}
 .item:hover,.item.sel{background:var(--panel2)}
 .item small{color:var(--mut);margin-left:6px}
