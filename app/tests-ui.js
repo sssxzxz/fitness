@@ -65,7 +65,7 @@ export function testCardHTML(e, name, icon, summary, cue) {
     ${cue ? `<div class="cue">判断：${esc(cue)}</div>` : ''}
     ${customHTML(key)}
     <details class="more"${cust ? '' : ''}><summary>详细步骤 · 判断标准</summary>${detailHTML(d) || '<p class="hint">暂无详细说明</p>'}</details>
-    <div class="tbtns"><button type="button" data-edit="${esc(key)}" data-title="${esc(e.zh + ' · ' + name)}">✎ 添加视频 / 图片 / 笔记</button></div>
+    <div class="tbtns">${window.__anim?.has(key) ? `<button type="button" class="primary" data-tanim="${esc(key)}">▶ 3D 动画</button>` : ''}<button type="button" data-edit="${esc(key)}" data-title="${esc(e.zh + ' · ' + name)}">✎ 添加视频 / 图片 / 笔记</button></div>
   </div>`;
 }
 export function entryTestsHTML(e) {
@@ -79,6 +79,7 @@ export function bindInfoEvents(root) {
   root.addEventListener('click', ev => {
     const ed = ev.target.closest('[data-edit]'); if (ed) return openMediaEditor(ed.dataset.edit, ed.dataset.title);
     const g = ev.target.closest('[data-guide]'); if (g) return startGuide(ctx.MUSCLES.find(m => m.id === g.dataset.guide));
+    const an = ev.target.closest('[data-tanim]'); if (an) { ctx.closeSideMobile?.(); return window.__anim.play(an.dataset.tanim); }
   });
 }
 

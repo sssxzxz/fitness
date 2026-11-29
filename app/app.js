@@ -79,7 +79,7 @@ composer.addPass(gtao);
 composer.addPass(new OutputPass());
 
 const HL = new THREE.Color(0x14b8d4), SEC = new THREE.Color(0xff8a00), BLACK = new THREE.Color(0);
-const PHASE_COLOR = { con: 0x1e7bff, iso: 0xb026d9, ecc: 0x1fbf5a };
+const PHASE_COLOR = { con: 0x1e7bff, iso: 0xb026d9, ecc: 0x1fbf5a, str: 0xffc800, rel: 0x14b8d4 };
 function setPhase(kind, text) {
   HL.set(kind ? PHASE_COLOR[kind] : 0x14b8d4);
   const el = document.getElementById('apPhase'); if (el) { el.textContent = text || ''; el.dataset.k = kind || ''; }
@@ -261,6 +261,8 @@ function updateHistoryButtons() {
 }
 const activeMeshes = () => meshes.filter(m => sysState[m.userData.sys].visible && !isHidden(m));
 function hideMeshes(list) { commit(list.map(m => [m, 'h'])); list.forEach(m => selected.delete(m)); if (!selected.size) deselect(); else applyStyles(); }
+let animFaded = [];   // 动画为看清深层肌肉而临时淡化的结构，退出时恢复
+function restoreAnimFade() { const back = animFaded.filter(m => m.userData.state === 'f'); animFaded = []; if (back.length) commit(back.map(m => [m, 'v'])); }
 function fadeMeshes(list) { commit(list.map(m => [m, 'f'])); deselect(); }
 function fadeOthers(list) { const keep = new Set(list); commit(activeMeshes().filter(m => !keep.has(m)).map(m => [m, 'f']).concat(list.map(m => [m, 'v']))); }
 function isolate(list) { const keep = new Set(list); commit(meshes.filter(m => !keep.has(m)).map(m => [m, 'h']).concat(list.map(m => [m, 'v']))); frame(list, 1.8); }
@@ -783,14 +785,20 @@ window.__dbg = { PREF, requestRender, composer, gtao, meshes, THREE, camera, con
   bindInfoEvents($('#infoBody'));
   initExtras({ SYSTEMS, SYS, INDEX, DEFS, MUSCLES, meshes, sysState, zhOf, loadSystem, setSysVisible, commit, isolate, fadeOthers, setSelection, frame,
     showInfoForMesh, selectEntry, closeSideMobile, PREF, controls, renderer, renderNow, toast });
-  initAnim({ meshes, meshByName, scene, loadSystem, requestRender, setPhase,
+  initAnim({ meshes, meshByName, scene, camera, loadSystem, requestRender, setPhase,
     replaceMesh: (o, n) => { const i = meshes.indexOf(o); if (i >= 0) meshes[i] = n; meshByName.set(n.userData.name, n);
       if (selected.has(o)) { selected.delete(o); selected.add(n); } if (secondary.has(o)) { secondary.delete(o); secondary.add(n); } if (primary === o) primary = n; },
-    highlight: async (P, S, v) => { await highlightBases(P, S); const sel = [...selected, ...secondary];
-      const box = new THREE.Box3(); sel.forEach(m => box.expandByObject(m)); const c = box.getCenter(new THREE.Vector3());
-      const d = 0.85, dir = v === 'arm-back' ? new THREE.Vector3(-1, 0.15, -0.35) : new THREE.Vector3(-1, 0.12, 0.3);
-      label.classList.add('hidden');
-      tween(c, c.clone().add(dir.normalize().multiplyScalar(d))); } });
+    // 高亮动画目标肌肉；side = 'r' / 'l' 时只高亮测试侧
+    highlight: (P, S, side, fade) => {
+      restoreAnimFade();
+      const ok = m => m.userData.sys === 'muscular' && (!side || !m.userData.side || m.userData.side === side);
+      const pm = meshes.filter(m => ok(m) && P.includes(m.userData.base)), sm = meshes.filter(m => ok(m) && S.includes(m.userData.base));
+      setSysVisible('muscular', true); showMeshes([...pm, ...sm].filter(m => m.userData.state !== 'v'));
+      if (fade) { const keep = new Set([...pm, ...sm]); animFaded = meshes.filter(m => m.userData.sys === 'muscular' && m.userData.state === 'v' && !keep.has(m)); commit(animFaded.map(m => [m, 'f'])); }
+      setSelection(pm, pm[0], sm); label.classList.add('hidden');
+    },
+    restoreFade: restoreAnimFade,
+    frameTo: (c, pos, animate) => { if (animate) tween(c, pos, 600); else { controls.target.copy(c); camera.position.copy(pos); controls.update(); requestRender(); } } });
   window.__anim = { play: playAnim, stop: stopAnim, has: hasAnim };
   setLayerLevel(0); updateHistoryButtons();
   resize(); view('front');
