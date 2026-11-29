@@ -162,7 +162,7 @@ const ALIAS = {
   'Occipital bone': ['枕骨', '枕外', '项线'], 'Frontal bone': ['额骨', '眉弓'], 'Parietal bone': ['顶骨', '颞线'], 'Sphenoid bone': ['蝶骨', '翼突', '翼外板'], 'Hyoid bone': ['舌骨'],
   'Manubrium of sternum': ['胸骨'], 'Body of sternum': ['胸骨'], 'Xiphoid process': ['剑突', '胸骨'],
 };
-function boneWords(base) {
+export function boneWords(base) {
   if (ALIAS[base]) return ALIAS[base];
   if (/^Vertebra|Atlas|Axis/.test(base)) return ['椎', '棘突', '横突', '项韧带'];
   if (/rib|Costal/i.test(base)) return ['肋'];

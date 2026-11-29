@@ -11,11 +11,13 @@ import { makeMaterial, makeIllusMaterial, OutlinePass, GHOST, setupLighting, set
 import { initTestsUI, loadCustom, entryTestsHTML, bindInfoEvents, resultsText, customHTML } from './tests-ui.js';
 import { initFitness, loadWorkouts, careHTML, exercisesForBase, volumeByBase, renderTraining } from './fitness.js';
 import { initExtras } from './extras.js';
-import { initLandmarks, toggleLandmarks, toggleAttachments, clearAttachments, attachmentsOn } from './landmarks.js';
+import { initLandmarks, toggleLandmarks, toggleAttachments, clearAttachments, attachmentsOn, boneWords } from './landmarks.js';
+import { initSection, setSection, sectionPlane } from './section.js';
 import { initAnim, play as playAnim, stop as stopAnim, hasAnim, refreshBounds } from './anim.js';
 
 const $ = s => document.querySelector(s);
-const MUSCLES = window.MUSCLES, ZH = { ...window.ZH_TERMS, ...(window.ZH_NAMES || {}) };
+const MUSCLES = window.MUSCLES, ZH = { ...window.ZH_TERMS, ...(window.ZH_NAMES || {}), ...(window.ZH_NAMES2 || {}) };
+const ZH_RULES = window.ZH_RULES || [];
 const SYSTEMS = [
   { key: 'skeletal', zh: '骨骼', en: 'Skeletal', color: 0xe8dcc4, on: true },
   { key: 'muscular', zh: '肌肉与筋膜', en: 'Muscular', color: 0xb34a40, on: true },
@@ -123,7 +125,10 @@ const SIDE = { l: '左侧', r: '右侧', '': '' };
 function zhOf(base) {
   if (!base) return '';
   const clean = base.replace(/^\(|\)$/g, '');
-  return ZH[base] || ZH[clean] || ZH[clean.replace(/ muscles?$/, '')] || (byBase[base] && byBase[base].zh) || '';
+  const hit = ZH[base] || ZH[clean] || ZH[clean.replace(/ muscles?$/, '')] || (byBase[base] && byBase[base].zh);
+  if (hit) return hit;
+  for (const [re, to] of ZH_RULES) if (re.test(clean)) return clean.replace(re, to);
+  return '';
 }
 function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -356,7 +361,8 @@ function pick(ev) {
   camera.updateMatrixWorld(); ray.setFromCamera(ndc, camera);
   if (document.body.classList.contains('animating')) refreshBounds();
   const cand = meshes.filter(m => m.visible && sysState[m.userData.sys].visible && m.material !== GHOST);
-  const hit = ray.intersectObjects(cand, false)[0];
+  const sp = sectionPlane();   // 剖切时忽略被切掉的部分
+  const hit = ray.intersectObjects(cand, false).find(h => !sp || sp.distanceToPoint(h.point) >= -1e-4);
   lastHit = hit || null;
   return hit ? hit.object : null;
 }
@@ -471,6 +477,7 @@ $('#vtools').addEventListener('click', e => {
   if (a === 'search') return openSearch();
   if (a === 'draw') return window.__extras?.startDraw();
   if (a === 'landmarks') return toggleLandmarks();
+  if (a === 'section') return setSection(!window.__section?.on);
   if (a === 'help') return window.__extras?.openHelp();
   if (a === 'undo') return undo();
   if (a === 'redo') return redo();
@@ -534,13 +541,60 @@ const drawing = () => document.body.classList.contains('drawing');
 function closeInfo() { $('#info').classList.add('hidden'); requestAnimationFrame(resize); }
 $('#infoClose').onclick = () => closeInfo();
 function openInfo(html) { $('#infoBody').innerHTML = html; $('#info').classList.remove('hidden'); $('#info').scrollTop = 0; requestAnimationFrame(resize); }
+// ───────── 结构之间的跳转：肌肉 ↔ 神经、骨 ↔ 附着的肌肉 ─────────
+// 条目里写的中文神经名 → 模型中的神经（长名字优先匹配，避免「桡神经深支」又算成「桡神经」）
+const NERVE_MAP = [
+  ['骨间前神经', ['Anterior interosseous nerve of forearm']], ['骨间后神经', ['Posterior interosseous nerve of forearm']], ['桡神经深支', ['Deep branch of radial nerve']], ['尺神经深支', ['Deep branch of ulnar nerve']],
+  ['肌皮神经', ['Musculocutaneous nerve']], ['腋神经', ['Axillary nerve']], ['桡神经', ['Radial nerve']], ['尺神经', ['Ulnar nerve']], ['正中神经', ['Median nerve']],
+  ['肩胛上神经', ['Suprascapular nerve']], ['肩胛背神经', ['Dorsal scapular nerve']], ['肩胛下神经', ['Superior subscapular nerve', 'Inferior subscapular nerve']], ['胸长神经', ['Long thoracic nerve']], ['胸背神经', ['Thoracodorsal nerve']],
+  ['胸内侧', ['Medial pectoral nerve']], ['胸外侧神经', ['Lateral pectoral nerve']], ['锁骨下肌神经', ['Subclavian nerve']], ['肋间神经', ['Intercostal nerves']], ['胸神经前支', ['Intercostal nerves']],
+  ['髂腹下神经', ['Iliohypogastric nerve']], ['髂腹股沟神经', ['Ilio-inguinal nerve']], ['股神经', ['Femoral nerve']], ['闭孔神经', ['Obturator nerve']], ['臀上神经', ['Superior gluteal nerve']],
+  ['股方肌神经', ['Nerve to quadratus femoris muscle']], ['梨状肌支', ['Nerve to piriformis muscle']], ['阴部神经', ['Pudendal nerve']],
+  ['坐骨神经', ['Tibial nerve', 'Common fibular nerve']], ['胫神经', ['Tibial nerve']], ['腓总神经', ['Common fibular nerve']], ['腓深神经', ['Deep fibular nerve']], ['腓浅神经', ['Superficial fibular nerve']],
+  ['足底内侧神经', ['Medial plantar nerve']], ['足底外侧神经', ['Lateral plantar nerve']],
+  ['下颌舌骨肌神经', ['Nerve to mylohyoid muscle']], ['面神经', ['Facial nerve (VII)']], ['三叉神经', ['Trigeminal nerve (V)']], ['副神经', ['Accessory nerve (XI)']], ['舌下神经', ['Hypoglossal nerve (XII)']],
+  ['动眼神经', ['Oculomotor nerve (III)']], ['滑车神经', ['Trochlear nerve (IV)']], ['展神经', ['Abducens nerve (VI)']],
+].sort((a, b) => b[0].length - a[0].length);
+function nervesOf(e) {
+  let t = e.nerve || ''; const out = [];
+  for (const [k, bases] of NERVE_MAP) if (t.includes(k)) { bases.forEach(b => { if (!out.includes(b)) out.push(b); }); t = t.split(k).join('□'); }
+  return out;
+}
+const linkBtn = (sys, base, label) => `<button type="button" class="lnk" data-sel="${sys}|${esc(base)}">${esc(label || zhOf(base) || base)}</button>`;
+const entryBtn = (e, tag) => `<button type="button" class="lnk" data-entry="${e.id}">${tag ? `<b>${tag}</b> ` : ''}${esc(e.zh.replace(/（.*?）/, ''))}</button>`;
+function descOf(u) {
+  const D = window.ZH_DESC || {}, b = u.base;
+  return D[b] || D[b.replace(/^(Right|Left) /, '').replace(/^\w/, c => c.toUpperCase())] || [...u.groups].reverse().map(g => D[g]).find(Boolean)
+    || ((window.ZH_DESC_RULES || []).find(([re]) => re.test(b)) || [])[1] || '';
+}
+function relatedHTML(u) {
+  if (u.sys === 'nervous') {
+    const list = MUSCLES.filter(e => nervesOf(e).includes(u.base));
+    if (list.length) return `<h3>支配的肌肉（${list.length}）</h3><div class="links">${list.map(e => entryBtn(e)).join('')}</div><p class="hint">按肌肉条目里写的神经支配列出；点击查看该肌肉。</p>`;
+  }
+  if (u.sys === 'skeletal') {
+    const w = boneWords(u.base); if (!w.length) return '';
+    const o = MUSCLES.filter(e => w.some(x => e.origin.includes(x))), i = MUSCLES.filter(e => w.some(x => e.insertion.includes(x)) && !o.includes(e));
+    if (o.length + i.length) return `<h3>附着的肌肉（${o.length + i.length}）</h3><div class="links">${o.map(e => entryBtn(e, '起')).join('')}${i.map(e => entryBtn(e, '止')).join('')}</div><p class="hint">「起」= 起点在这块骨上，「止」= 止点在这块骨上（按条目文字匹配）。</p>`;
+  }
+  return '';
+}
+async function selectStructure(sys, base) {
+  await loadSystem(sys); setSysVisible(sys, true);
+  const list = meshes.filter(m => m.userData.sys === sys && m.userData.base === base);
+  if (!list.length) return toast('模型中没有找到这个结构');
+  const side = primary?.userData.side, m = list.find(x => x.userData.side === side) || list[0];
+  showMeshes(list.filter(x => x.userData.state !== 'v'));
+  if (sys === 'nervous' && layerLevel < 6) { setLayerLevel(6); toast('已淡化肌肉以显示神经；用「☰ 层次」可恢复'); }
+  selectMesh(m, { openPanel: true }); frame([...selected], 2, true);
+}
 function entryHTML(e) {
   return `
    <h3>确认动作</h3>${entryTestsHTML(e)}
    ${careHTML(e)}
    <h3>与易混结构的区分</h3><ul>${e.diff.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
    <h3>常见不适表现</h3><p style="font-size:13px;line-height:1.6;margin:4px 0">${esc(e.refer)}</p>
-   <h3>解剖</h3><dl><dt>起点</dt><dd>${esc(e.origin)}</dd><dt>止点</dt><dd>${esc(e.insertion)}</dd><dt>神经支配</dt><dd>${esc(e.nerve)}</dd><dt>主要作用</dt><dd><ul>${e.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></dd></dl>
+   <h3>解剖</h3><dl><dt>起点</dt><dd>${esc(e.origin)}</dd><dt>止点</dt><dd>${esc(e.insertion)}</dd><dt>神经支配</dt><dd>${esc(e.nerve)}${nervesOf(e).length ? `<div class="links">在模型中查看：${nervesOf(e).map(b => linkBtn('nervous', b)).join('')}</div>` : ''}</dd><dt>主要作用</dt><dd><ul>${e.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></dd></dl>
    <h3>常用训练动作</h3><ul>${e.train.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
    ${historyHTML(e.id)}`;
 }
@@ -587,6 +641,8 @@ function showInfoForMesh(m, whole = false) {
       <button data-a="focus">聚焦</button><button data-a="hideGroup">隐藏同组</button>${e ? '<button data-a="all">高亮整块肌肉</button>' : ''}
       ${u.sys === 'muscular' ? '<button data-a="attach" title="在骨骼上显示这块肌肉的起点（红）和止点（蓝）">起止点</button>' : ''}<button data-a="log" class="primary">记录不适</button>
     </div><div id="attLegend"></div>
+    ${!e && descOf(u) ? `<h3>说明</h3><p class="desc">${esc(descOf(u))}</p>` : ''}
+    ${relatedHTML(u)}
     ${e ? entryHTML(e) : (u.sys === 'muscular' ? '<p class="hint">该结构暂无确认动作数据（目前覆盖头颈、面部、眼、舌、躯干、上肢、下肢的肌肉条目；足内在肌已合并为一条）。</p>' : '')}
     ${u.sys === 'muscular' ? exercisesForBase(u.base) : ''}
     ${defHTML(u.base)}`);
@@ -772,7 +828,7 @@ $('#tabs').onclick = e => {
 $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
 function closeSideMobile() { if (innerWidth <= 820) $('#side').classList.remove('open'); }
 
-window.__dbg = { PREF, requestRender, composer, gtao, meshes, THREE, camera, controls, renderer, scene, sysState, loadSystem, commit, undo, redo, resetAll, setLayerLevel, get selected() { return selected; }, pick: (x, y) => pick({ clientX: x, clientY: y })?.userData.name, ready: () => !pending && sysState.muscular?.loaded && sysState.skeletal?.loaded };
+window.__dbg = { PREF, requestRender, composer, gtao, meshes, THREE, camera, controls, renderer, scene, sysState, loadSystem, commit, undo, redo, resetAll, setLayerLevel, get selected() { return selected; }, pick: (x, y) => pick({ clientX: x, clientY: y })?.userData.name, selectStructure: (s, b) => selectStructure(s, b), ready: () => !pending && sysState.muscular?.loaded && sysState.skeletal?.loaded };
 // ───────── boot ─────────
 (async function boot() {
   [INDEX, DEFS, LAYERS] = await Promise.all(['index', 'definitions', 'layers'].map(n => fetch(`data/${n}.json`).then(r => r.json()).catch(() => ({}))));
@@ -788,8 +844,13 @@ window.__dbg = { PREF, requestRender, composer, gtao, meshes, THREE, camera, con
     gotoTab, onVolumeChange: () => { if (volMap) { volMap = volumeByBase(7); applyStyles(); } },
   });
   bindInfoEvents($('#infoBody'));
+  $('#infoBody').addEventListener('click', ev => {
+    const s = ev.target.closest('[data-sel]'); if (s) { const [sys, base] = s.dataset.sel.split('|'); return selectStructure(sys, base); }
+    const en = ev.target.closest('[data-entry]'); if (en) { const e = MUSCLES.find(m => m.id === en.dataset.entry); if (e) selectEntry(e); }
+  });
   initExtras({ SYSTEMS, SYS, INDEX, DEFS, MUSCLES, meshes, sysState, zhOf, loadSystem, setSysVisible, commit, isolate, fadeOthers, setSelection, frame,
     showInfoForMesh, selectEntry, closeSideMobile, PREF, controls, renderer, renderNow, toast });
+  initSection({ renderer, scene, camera, meshes, requestRender, stage: $('#stage'), GHOST });
   initLandmarks({ scene, camera, canvas, meshes, loadSystem, setSysVisible, requestRender, afterRender, getLayer: () => layerLevel, setLayerLevel, openInfo, zhOf, byBase, toast });
   initAnim({ meshes, meshByName, scene, camera, loadSystem, requestRender, setPhase,
     replaceMesh: (o, n) => { const i = meshes.indexOf(o); if (i >= 0) meshes[i] = n; meshByName.set(n.userData.name, n);
