@@ -11,6 +11,7 @@ import { makeMaterial, makeIllusMaterial, OutlinePass, GHOST, setupLighting, set
 import { initTestsUI, loadCustom, entryTestsHTML, bindInfoEvents, resultsText, customHTML } from './tests-ui.js';
 import { initFitness, loadWorkouts, careHTML, exercisesForBase, volumeByBase, renderTraining } from './fitness.js';
 import { initExtras } from './extras.js';
+import { initLandmarks, toggleLandmarks, toggleAttachments, clearAttachments, attachmentsOn } from './landmarks.js';
 import { initAnim, play as playAnim, stop as stopAnim, hasAnim, refreshBounds } from './anim.js';
 
 const $ = s => document.querySelector(s);
@@ -469,6 +470,7 @@ $('#vtools').addEventListener('click', e => {
   if (a === 'layers') return $('#layerPop').classList.toggle('hidden');
   if (a === 'search') return openSearch();
   if (a === 'draw') return window.__extras?.startDraw();
+  if (a === 'landmarks') return toggleLandmarks();
   if (a === 'help') return window.__extras?.openHelp();
   if (a === 'undo') return undo();
   if (a === 'redo') return redo();
@@ -572,6 +574,7 @@ async function selectBase(base) {
 }
 function showInfoForMesh(m, whole = false) {
   curWhole = whole; curInfo = null;
+  if (attachmentsOn()) clearAttachments();
   const u = m.userData, e = byBase[u.base], zh = zhOf(u.base);
   const crumb = [SYS[u.sys].zh, ...u.groups.slice(1).map(g => zhOf(g) || g)].join(' › ');
   const la = DEFS[u.base]?.la;
@@ -582,8 +585,8 @@ function showInfoForMesh(m, whole = false) {
     <div class="crumb">${esc(crumb)}</div>
     <div class="acts">
       <button data-a="focus">聚焦</button><button data-a="hideGroup">隐藏同组</button>${e ? '<button data-a="all">高亮整块肌肉</button>' : ''}
-      <button data-a="log" class="primary">记录不适</button>
-    </div>
+      ${u.sys === 'muscular' ? '<button data-a="attach" title="在骨骼上显示这块肌肉的起点（红）和止点（蓝）">起止点</button>' : ''}<button data-a="log" class="primary">记录不适</button>
+    </div><div id="attLegend"></div>
     ${e ? entryHTML(e) : (u.sys === 'muscular' ? '<p class="hint">该结构暂无确认动作数据（目前覆盖头颈、面部、眼、舌、躯干、上肢、下肢的肌肉条目；足内在肌已合并为一条）。</p>' : '')}
     ${u.sys === 'muscular' ? exercisesForBase(u.base) : ''}
     ${defHTML(u.base)}`);
@@ -592,6 +595,7 @@ function showInfoForMesh(m, whole = false) {
     if (a === 'focus') frame([...selected]);
     if (a === 'hideGroup') { const g = u.groups[u.groups.length - 1]; hideMeshes(meshes.filter(x => x.userData.sys === u.sys && x.userData.groups[x.userData.groups.length - 1] === g)); }
     if (a === 'all') selectEntry(e, false);
+    if (a === 'attach') toggleAttachments(selected);
     if (a === 'log') openLog({ muscle: e ? e.id : u.base, side: u.side === 'l' ? 'left' : u.side === 'r' ? 'right' : 'mid' });
   };
 }
@@ -786,6 +790,7 @@ window.__dbg = { PREF, requestRender, composer, gtao, meshes, THREE, camera, con
   bindInfoEvents($('#infoBody'));
   initExtras({ SYSTEMS, SYS, INDEX, DEFS, MUSCLES, meshes, sysState, zhOf, loadSystem, setSysVisible, commit, isolate, fadeOthers, setSelection, frame,
     showInfoForMesh, selectEntry, closeSideMobile, PREF, controls, renderer, renderNow, toast });
+  initLandmarks({ scene, camera, canvas, meshes, loadSystem, setSysVisible, requestRender, afterRender, getLayer: () => layerLevel, setLayerLevel, openInfo, zhOf, byBase, toast });
   initAnim({ meshes, meshByName, scene, camera, loadSystem, requestRender, setPhase,
     replaceMesh: (o, n) => { const i = meshes.indexOf(o); if (i >= 0) meshes[i] = n; meshByName.set(n.userData.name, n);
       if (selected.has(o)) { selected.delete(o); selected.add(n); } if (secondary.has(o)) { secondary.delete(o); secondary.add(n); } if (primary === o) primary = n; },
