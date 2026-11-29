@@ -25,7 +25,7 @@ const SYSTEMS = [
   { key: 'lymphoid', zh: '淋巴', en: 'Lymphoid', color: 0x7cb342 },
 ];
 const SYS = Object.fromEntries(SYSTEMS.map(s => [s.key, s]));
-const REGION_COLOR = { '头部': '#ce93d8', '颈部': '#4fb3ff', '胸部': '#ffb74d', '腹部': '#81c784', '背部': '#ef9a9a',
+const REGION_COLOR = { '头部': '#ce93d8', '面部': '#f48fb1', '眼部': '#90caf9', '颈部': '#4fb3ff', '胸部': '#ffb74d', '腹部': '#81c784', '背部': '#ef9a9a',
   '肩部': '#ffd54f', '上臂': '#ff8a65', '前臂与手': '#f06292', '髋部与骨盆': '#4db6ac', '大腿': '#9575cd', '小腿与足': '#7986cb' };
 const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth <= 820;
 
@@ -584,7 +584,7 @@ function showInfoForMesh(m, whole = false) {
       <button data-a="focus">聚焦</button><button data-a="hideGroup">隐藏同组</button>${e ? '<button data-a="all">高亮整块肌肉</button>' : ''}
       <button data-a="log" class="primary">记录不适</button>
     </div>
-    ${e ? entryHTML(e) : (u.sys === 'muscular' ? '<p class="hint">该结构暂无确认动作数据（目前覆盖头颈、躯干、上肢、下肢的重点肌肉，手足小肌肉和面部表情肌待补）。</p>' : '')}
+    ${e ? entryHTML(e) : (u.sys === 'muscular' ? '<p class="hint">该结构暂无确认动作数据（目前覆盖头颈、面部、眼、舌、躯干、上肢、下肢的肌肉条目；足内在肌已合并为一条）。</p>' : '')}
     ${u.sys === 'muscular' ? exercisesForBase(u.base) : ''}
     ${defHTML(u.base)}`);
   $('#infoBody .acts').onclick = ev => {
@@ -638,7 +638,8 @@ function buildLayers() {
 
 // ───────── focus pane ─────────
 function buildFocus() {
-  const regions = [...new Set(MUSCLES.map(m => m.region))];
+  const ORDER = ['头部', '面部', '眼部', '颈部', '胸部', '腹部', '背部', '肩部', '上臂', '前臂与手', '髋部与骨盆', '大腿', '小腿与足'];
+  const regions = [...new Set(MUSCLES.map(m => m.region))].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
   $('#focusList').innerHTML = regions.map(r => { const list = MUSCLES.filter(m => m.region === r);
     return `<details class="region" open><summary><h4>${r} <small>${list.length}</small></h4></summary>${list.map(m =>
     `<button class="item" data-id="${m.id}"><span class="dot" style="background:${REGION_COLOR[r] || '#aaa'}"></span>${esc(m.zh)}<small class="en-txt">${esc(m.en)}</small></button>`).join('')}</details>`; }).join('');

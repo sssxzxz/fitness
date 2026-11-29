@@ -152,6 +152,9 @@ const E = {
   band_eversion: REP({ 'an.df': -10 }, { 'an.df': -10, 'an.inv': -22 }, { posture: 'sit', c: '把脚底向外转', e: '慢慢回位', frame: 'foot', view: [-0.6, 0.4, 1] }),
   band_inversion: REP({ 'an.df': -10 }, { 'an.df': -10, 'an.inv': 22 }, { posture: 'sit', c: '把脚底向内转', e: '慢慢回位', frame: 'foot', view: [-0.3, 0.4, 1] }),
   short_foot: useT('foot_intrinsic', '短足练习确认'),
+  finger_spread: PULSE({ posture: 'sit', base: { 'el.flex': 90, 'fa.pro': 150 }, c: '橡皮筋套在五指外，手指尽量张开', i: '停 2 秒：骨间肌发力（手指关节没有单独动画，用颜色表示）', e: '慢慢并回', frame: 'forearm', view: [-0.5, 0.9, 0.5] }),
+  tendon_glide: { posture: 'sit', dur: 8, base: { 'el.flex': 90, 'fa.pro': 80 }, keys: [[0, {}], [1, {}]],
+    phases: [[0, 0.2, 'con', '钩拳：指间关节弯、掌指关节伸'], [0.2, 0.4, 'con', '握拳'], [0.4, 0.6, 'con', '桌面手：只弯掌指关节（蚓状肌）'], [0.6, 0.8, 'con', '直拳：掌指和近端指间弯、远端伸直'], [0.8, 1, 'rel', '回到手指伸直']], frame: 'forearm', view: [-0.8, 0.5, 0.6] },
   towel_curl: PULSE({ posture: 'sit', c: '用脚趾把毛巾一点点抓向自己', i: '足底和趾屈肌发力', frame: 'foot', view: [-0.6, 0.3, 1] }),
 };
 

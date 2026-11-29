@@ -415,11 +415,47 @@ const L = {
 };
 Object.assign(A, L);
 
+// ═════════ 手部小肌肉、面部、眼、舌 ═════════
+const HAND = { 'el.flex': 90 }, HANDP = { 'el.flex': 90, 'fa.pro': 150 };
+const FACE = (c, i) => PULSE({ c, i, frame: 'head', view: V.face, bilateral: true });
+const S = {
+  interossei: { '抗阻张指': PULSE({ posture: 'sit', base: HANDP, c: '手掌朝下，手指尽量张开', i: '他人在示指、小指外侧向内推，保持（手指关节没有单独动画，用颜色表示发力）', frame: 'forearm', view: [-0.5, 0.9, 0.5] }),
+    '夹纸并指': PULSE({ posture: 'sit', base: HANDP, c: '手指伸直并拢夹纸', i: '他人往外抽纸，用力夹住', frame: 'forearm', view: [-0.5, 0.9, 0.5] }),
+    '拉伸确认': STR({ 'sh.flex': 80, 'wr.flex': -50 }, { c: '手指张开、向手背方向扳', frame: 'forearm', view: V.rf }) },
+  lumbricals: { '桌面手抗阻': PULSE({ posture: 'sit', base: HAND, c: '手指伸直，只弯掌指关节成「桌面手」', i: '他人在近节指骨向伸直方向推，保持', frame: 'forearm', view: [-0.8, 0.5, 0.6] }) },
+  hypothenar: { '小指抗阻外展': PULSE({ posture: 'sit', base: HANDP, c: '小指向外张开', i: '他人在小指外侧向内推，保持', frame: 'forearm', view: [-0.5, 0.9, 0.5] }),
+    '小指对掌': PULSE({ posture: 'sit', base: HAND, c: '小指尖与拇指尖相碰成「O」', i: '他人试图拉开，保持', frame: 'forearm', view: [-0.8, 0.5, 0.6] }) },
+  fpl: { '抗阻屈拇指尖': PULSE({ posture: 'sit', base: HAND, c: '固定拇指近节，只弯拇指尖', i: '他人在指腹给阻力，保持', frame: 'forearm', view: [-0.8, 0.5, 0.6] }),
+    '「OK」手势': PULSE({ posture: 'sit', base: { 'el.flex': 90, 'fa.pro': 60 }, c: '拇指尖和示指尖用力捏成圆圈', i: '观察末节是否保持弯曲', frame: 'forearm', view: [-0.8, 0.5, 0.6] }),
+    '拉伸确认': STR({ 'sh.flex': 80, 'wr.flex': -60 }, { c: '肘伸直、手腕背伸，把拇指向手背方向扳', frame: 'forearm', view: V.rf }) },
+  epl: { '拇指离桌试验': PULSE({ posture: 'sit', base: HANDP, c: '手掌平放，只把拇指向上抬离桌面', i: '保持，他人可轻压拇指背面', frame: 'forearm', view: [-0.5, 0.9, 0.5] }),
+    '拉伸确认': STR({ 'sh.flex': 60, 'fa.pro': 80, 'wr.flex': 55 }, { c: '拇指收进拳头，屈腕', frame: 'forearm', view: V.rf }) },
+  pronator_quadratus: { '屈肘到底抗阻旋前': ISO({ 'el.flex': 140, 'fa.pro': 45 }, { posture: 'sit', start: { 'el.flex': 140 }, c: '肘弯到最大、掌心朝上，把掌心转向下', i: '他人握住手腕对抗，保持', frame: 'forearm', view: [-0.6, 0.6, 1] }),
+    '拉伸确认': STR({ 'el.flex': 90, 'fa.pro': -25 }, { posture: 'sit', c: '屈肘 90°，前臂旋后到底', frame: 'forearm', view: V.rf }) },
+  orbicularis_oculi: { '用力闭眼抗阻': FACE('用力闭紧双眼', '他人轻轻向上推上眼睑，比较两侧'), '眨眼观察': FACE('自然眨眼', '观察两侧是否同步、完全闭合') },
+  corrugator_procerus: { '皱眉确认': FACE('用力皱眉', '眉间竖纹、鼻根横纹两侧对称出现') },
+  nasalis: { '张缩鼻孔': FACE('用力扩张鼻孔', '再压窄鼻孔，观察两侧是否对称') },
+  orbicularis_oris: { '鼓腮漏气试验': FACE('紧闭嘴唇鼓起两腮', '他人轻按一侧脸颊，观察嘴角是否漏气'), '噘嘴确认': FACE('用力噘嘴', '两侧嘴角对称地向中间聚拢') },
+  zygomaticus: { '大笑确认': FACE('露齿大笑', '两侧口角对称向外上方提起') },
+  levator_labii: { '露上牙确认': FACE('把上唇向上提、露出上排牙', '两侧对称上提') },
+  risorius: { '咧嘴确认': FACE('闭嘴，把口角水平向外拉', '两侧对称') },
+  buccinator: { '吹气抗阻': FACE('鼓腮后用力吹气', '再把两颊吸瘪，两侧对称绷紧') },
+  mouth_depressors: { '下拉嘴角确认': { ...FACE('用力把口角向下拉', '露出下排牙，两侧对称'), keys: [[0, {}], [0.3, { 'jaw.open': 3 }], [0.65, { 'jaw.open': 3 }], [1, {}]] } },
+  mentalis: { '撅下巴确认': FACE('把下唇向前推、下巴皮肤皱起', '两侧对称出现皱纹') },
+  extraocular: { '「H」字形追视': FACE('头不动，眼睛跟着手指画「H」', '每个方向停 1–2 秒，留意重影和疼痛（眼球没有单独动画，用颜色表示）'), '遮盖观察': FACE('注视远处，交替遮住一只眼', '移开遮挡时看那只眼是否移动') },
+  levator_palpebrae: { '睁眼与上视观察': { ...FACE('自然平视，再向上看', '比较两侧上眼睑的高度'), keys: [[0, {}], [0.3, { 'head.flex': -8 }], [0.65, { 'head.flex': -8 }], [1, {}]] } },
+  tongue: { '伸舌观察': PULSE({ pose: { 'jaw.open': 14 }, c: '张口，把舌头笔直伸出', i: '保持 3 秒，看舌尖是否居中', frame: 'head', view: V.face, bilateral: true }),
+    '舌顶腮抗阻': PULSE({ c: '舌头用力顶向一侧脸颊内侧', i: '他人在脸颊外侧对抗，比较两侧', frame: 'head', view: V.face }),
+    '拉伸确认': STR({ 'jaw.open': 20 }, { c: '张口，舌头尽量向下伸出', frame: 'head', view: V.face, bilateral: true }) },
+};
+Object.assign(A, S);
+
 // 深层肌肉：播放时把其他肌肉淡化，才看得见目标
 const DEEP = new Set(['lat_pterygoid', 'med_pterygoid', 'deep_neck_flexors', 'splenius_colli', 'deep_neck_ext', 'suboccipital', 'scalene_ant', 'scalene_mid', 'scalene_post',
   'pec_minor', 'subclavius', 'intercostals', 'diaphragm', 'transversus_abd', 'int_oblique', 'ql', 'rhomboids', 'multifidus', 'iliocostalis', 'longissimus', 'spinalis', 'levator_scap',
   'supraspinatus', 'subscapularis', 'coracobrachialis', 'brachialis', 'supinator', 'pronator_teres', 'finger_flexors', 'apl_epb', 'thenar', 'gmed', 'gmin', 'piriformis', 'iliopsoas', 'pelvic_floor',
-  'adductors', 'tibialis_posterior', 'popliteus', 'toe_flexors', 'foot_intrinsic', 'teres_major', 'infraspinatus']);
+  'adductors', 'tibialis_posterior', 'popliteus', 'toe_flexors', 'foot_intrinsic', 'teres_major', 'infraspinatus',
+  'interossei', 'lumbricals', 'fpl', 'pronator_quadratus', 'extraocular', 'levator_palpebrae', 'tongue', 'corrugator_procerus', 'buccinator']);
 export function buildTestAnims(MUSCLES) {
   const out = {};
   for (const e of MUSCLES) {
