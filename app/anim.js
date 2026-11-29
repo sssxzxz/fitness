@@ -107,7 +107,7 @@ function buildDF(meshList, pad = 0.035, cell = 0.005) {
 }
 
 // ───────── 骨架 ─────────
-const BONE_NAMES = ['root', 'L5', 'L3', 'T12', 'T7', 'C7', 'C4', 'C1', 'jaw', 'gird_r', 'sh_r', 'el_r', 'gird_l', 'sh_l', 'el_l', 'hip_r', 'kn_r', 'an_r', 'hip_l', 'kn_l', 'an_l'];
+const BONE_NAMES = ['root', 'L5', 'L3', 'T12', 'T7', 'C7', 'C4', 'C1', 'jaw', 'gird_r', 'sh_r', 'el_r', 'fa_r', 'wr_r', 'gird_l', 'sh_l', 'el_l', 'fa_l', 'wr_l', 'hip_r', 'kn_r', 'an_r', 'hip_l', 'kn_l', 'an_l'];
 const CHAIN = ['root', 'L5', 'L3', 'T12', 'T7', 'C7', 'C4', 'C1'];
 // 每个脊柱关节的过渡宽度 R 和前低后高的倾斜度 t（颈前、下巴比后面低）
 const CHAIN_J = { L5: [0.022, 0], L3: [0.028, 0], T12: [0.032, 0], T7: [0.036, 0.12], C7: [0.018, 0.35], C4: [0.016, 0.35], C1: [0.012, 0.9] };
@@ -128,14 +128,14 @@ function buildRig() {
     const el = elbowJoint(sd), clav = pts(bone('Clavicle', sd), 2);
     const cx = clav.map(p => Math.abs(p.x)).sort((a, b) => a - b), cc = cx[Math.floor(cx.length * 0.08)];
     J['gird_' + sd] = centroid(clav.filter(p => Math.abs(p.x) <= cc));
-    J['sh_' + sd] = ballCenter(bone('Humerus', sd)); J['el_' + sd] = el.E;
+    J['sh_' + sd] = ballCenter(bone('Humerus', sd)); J['el_' + sd] = el.E; J['fa_' + sd] = el.E.clone(); J['wr_' + sd] = el.W.clone();
     J['hip_' + sd] = ballCenter(bone('Femur', sd));
     const F = pts(bone('Femur', sd), 2), [fl, fh] = yRange(F); J['kn_' + sd] = centroid(F.filter(p => p.y <= fl + (fh - fl) * 0.06)).add(new THREE.Vector3(0, 0.012, 0));
     J['an_' + sd] = centroid(pts(bone('Talus', sd), 2)).add(new THREE.Vector3(0, 0.008, 0));
-    side[sd] = { W: el.W, elAxis: el.axis };
+    side[sd] = { W: el.W, elAxis: el.axis, faAxis: el.W.clone().sub(el.E).normalize() };
   }
   J.root = mid(J.hip_r, J.hip_l);
-  const parent = { L5: 'root', L3: 'L5', T12: 'L3', T7: 'T12', C7: 'T7', C4: 'C7', C1: 'C4', jaw: 'C1', gird_r: 'T7', sh_r: 'gird_r', el_r: 'sh_r', gird_l: 'T7', sh_l: 'gird_l', el_l: 'sh_l',
+  const parent = { L5: 'root', L3: 'L5', T12: 'L3', T7: 'T12', C7: 'T7', C4: 'C7', C1: 'C4', jaw: 'C1', gird_r: 'T7', sh_r: 'gird_r', el_r: 'sh_r', fa_r: 'el_r', wr_r: 'fa_r', gird_l: 'T7', sh_l: 'gird_l', el_l: 'sh_l', fa_l: 'el_l', wr_l: 'fa_l',
     hip_r: 'root', kn_r: 'hip_r', an_r: 'kn_r', hip_l: 'root', kn_l: 'hip_l', an_l: 'kn_l' };
   const B = {};
   for (const n of BONE_NAMES) {
@@ -179,7 +179,16 @@ function buildLandmarks(R) {
     const E = J['el_' + sd], W = R.side[sd].W, S = J['sh_' + sd];
     add('arm_' + sd, 'sh_' + sd, S.clone().lerp(E, 0.8), 0.045);
     add('forearm_' + sd, 'el_' + sd, E.clone().lerp(W, 0.6), 0.035);
-    add('fist_' + sd, 'el_' + sd, W.clone().add(W.clone().sub(E).normalize().multiplyScalar(0.07)), 0.03);
+    add('fist_' + sd, 'wr_' + sd, W.clone().add(W.clone().sub(E).normalize().multiplyScalar(0.07)), 0.03);
+    add('hand_' + sd, 'wr_' + sd, centroid(pts(bone('Third metacarpal bone', sd), 2)), 0.018);
+    const H = J['hip_' + sd], K = J['kn_' + sd], An = J['an_' + sd];
+    add('thigh_' + sd, 'hip_' + sd, H.clone().lerp(K, 0.85), 0.06);
+    add('shin_' + sd, 'kn_' + sd, K.clone().lerp(An, 0.85), 0.04);
+    add('heel_' + sd, 'an_' + sd, argmax(pts(bone('Calcaneus', sd), 2), p => -p.z), 0.012);
+    add('foot_' + sd, 'an_' + sd, argmax(pts(bone('Second metatarsal bone', sd), 2), p => p.y), 0.012);
+    add('footLat_' + sd, 'an_' + sd, argmax(pts(bone('Fifth metatarsal bone', sd), 2), p => p.x * sx), 0.012);
+    add('footMed_' + sd, 'an_' + sd, argmax(pts(bone('First metatarsal bone', sd), 2), p => -p.x * sx), 0.012);
+    add('toes_' + sd, 'an_' + sd, argmax(pts(bone('Proximal phalanx of first finger of foot', sd), 2), p => -p.y + p.z), 0.012);
   }
   return L;
 }
@@ -199,8 +208,10 @@ function buildPostures(R) {
     supine: { q: q(X, -90), pos: P0.clone(), base: {}, prop: { size: [0.62, 0.05, 2.1], at: [P0.x, P0.y - 0.115 - 0.025, P0.z - 0.25] } },
     supineKB: { q: q(X, -90), pos: P0.clone(), base: { 'hip.flex': 45, 'hipO.flex': 45, 'kn.flex': 110, 'knO.flex': 110 }, prop: { size: [0.62, 0.05, 2.1], at: [P0.x, P0.y - 0.115 - 0.025, P0.z - 0.25] } },
     prone: { q: q(X, 90), pos: P0.clone(), base: { 'an.df': -25, 'anO.df': -25 }, prop: { size: [0.62, 0.05, 2.1], at: [P0.x, P0.y - 0.125 - 0.025, P0.z + 0.25] } },
-    side: { q: new THREE.Quaternion(), sideZ: 90, pos: new THREE.Vector3(P0.x, 0, P0.z), base: { 'root.y': 0.15, 'root.tilt': 7.4, 'sh.abd': 90, 'el.flex': 90, 'trunk.lat': -12.6 },
+    side: { q: new THREE.Quaternion(), sideZ: 90, pos: new THREE.Vector3(P0.x, 0, P0.z), base: { 'root.y': 0.15 },
       prop: { size: [1.9, 0.02, 0.8], at: [P0.x - 0.25, -0.01, P0.z + 0.1], mirrorX: true } },
+    sideU: { q: new THREE.Quaternion(), sideZ: -90, pos: new THREE.Vector3(P0.x, 0, P0.z), base: { 'root.y': 0.15, 'hipO.flex': 35, 'knO.flex': 50 },
+      prop: { size: [1.9, 0.02, 0.8], at: [P0.x + 0.25, -0.01, P0.z + 0.1], mirrorX: true } },
     quad: { q: q(X, 90 - pd), pos: new THREE.Vector3(P0.x, hipH, P0.z), base: { 'sh.flex': 90 - pd, 'shO.flex': 90 - pd, 'hip.flex': 90 - pd, 'hipO.flex': 90 - pd, 'kn.flex': 90, 'knO.flex': 90, 'an.df': -35, 'anO.df': -35 },
       prop: { size: [0.9, 0.02, 1.3], at: [P0.x, -0.01, P0.z + 0.25] } },
   };
@@ -218,7 +229,9 @@ function rigidKey(u, sd) {
   if (/^(Hyoid|Thyroid|Cricoid|Arytenoid|Corniculate)/.test(b)) return 'C4';
   if (/^(Clavicle|Scapula)$/.test(b)) return 'gird_' + sd;
   if (b === 'Humerus') return 'sh_' + sd;
-  if (/^(Radius|Ulna)$|of hand|metacarpal|^(Capitate|Hamate|Lunate|Pisiform|Scaphoid|Trapezium|Trapezoid|Triquetrum) bone/.test(b)) return 'el_' + sd;
+  if (b === 'Ulna') return 'el_' + sd;
+  if (b === 'Radius') return 'fa_' + sd;
+  if (/of hand|metacarpal|^(Capitate|Hamate|Lunate|Pisiform|Scaphoid|Trapezium|Trapezoid|Triquetrum) bone/.test(b)) return 'wr_' + sd;
   if (/^(Hip bone|Sacrum|Coccyx)$/.test(b)) return 'root';
   if (b === 'Femur') return 'hip_' + sd;
   if (/^(Tibia|Fibula|Patella)$/.test(b)) return 'kn_' + sd;
@@ -262,7 +275,7 @@ function skinMesh(m) {
     else {
       const sd = u.side || (x >= 0 ? 'l' : 'r'), mx = sd === 'r' ? 1 : -1;   // mx：指向身体中线的 x 方向
       // 上肢
-      let a = 0, f = 0;
+      let a = 0, f = 0, tw = 0, hd = 0;
       if (!isLL && !isHead) {
         const S = J['sh_' + sd], E = J['el_' + sd], W = rig.side[sd].W;
         let dx = E.x - S.x, dy = E.y - S.y, dz = E.z - S.z; const Lu = Math.hypot(dx, dy, dz); dx /= Lu; dy /= Lu; dz /= Lu;
@@ -270,7 +283,11 @@ function skinMesh(m) {
         const rx = x - S.x - dx * sc, ry = y - S.y - dy * sc, rz = z - S.z - dz * sc, dist = Math.hypot(rx, ry, rz), medial = rx * mx;
         if (isUL) { a = ss(s, -0.03, 0.035) * (1 - ss(medial, 0.045, 0.075)); if (s > Lu * 0.45) a = Math.max(a, ss(s, Lu * 0.45, Lu * 0.7)); }
         else a = ss(s, 0.01, 0.06) * (1 - ss(dist, 0.035, 0.06)) * (1 - ss(medial, 0.015, 0.035)) * (1 - ss(s, Lu + 0.04, Lu + 0.09));
-        if (a > 0) { let fx = W.x - E.x, fy = W.y - E.y, fz = W.z - E.z; const Lf = Math.hypot(fx, fy, fz); f = ss(((x - E.x) * fx + (y - E.y) * fy + (z - E.z) * fz) / Lf, -0.025, 0.03); }
+        if (a > 0) {
+          const fx = W.x - E.x, fy = W.y - E.y, fz = W.z - E.z, Lf = Math.hypot(fx, fy, fz), uf = ((x - E.x) * fx + (y - E.y) * fy + (z - E.z) * fz) / Lf;
+          f = ss(uf, -0.025, 0.03);
+          if (isUL || u.sys !== 'muscular') { tw = ss(uf, Lf * 0.15, Lf * 0.85); hd = ss(uf - Lf, -0.012, 0.02); }   // 前臂旋转逐渐过渡；腕以下跟手走
+        }
       }
       // 下肢
       let l = 0, k = 0, an = 0;
@@ -292,7 +309,7 @@ function skinMesh(m) {
       const gd = noGird ? 1 : rig.DF['gird_' + sd](x, y, z), gw = noGird ? 0 : 1 - ss(gd, 0.006, 0.03);
       const jw = jawy ? 1 - ss(rig.DF.jaw(x, y, z), 0.004, 0.02) : 0;
       const trunk = rest * (1 - gw);
-      push('sh_' + sd, a * (1 - f)); push('el_' + sd, a * f);
+      push('sh_' + sd, a * (1 - f)); push('el_' + sd, a * f * (1 - hd) * (1 - tw)); push('fa_' + sd, a * f * (1 - hd) * tw); push('wr_' + sd, a * f * hd);
       push('hip_' + sd, l * (1 - k)); push('kn_' + sd, l * (k - an)); push('an_' + sd, l * an);
       push('gird_' + sd, rest * gw); push('jaw', trunk * jw);
       if (isHead) push('C1', trunk * (1 - jw));
@@ -349,7 +366,7 @@ function applyPose(P, sd, both) {
   const post = rig.postures[curPosture] || rig.postures.stand;
   // 根骨：姿势 + 骨盆侧倾
   B.root.position.copy(post.pos).add(new THREE.Vector3(0, g('root.y'), 0));
-  B.root.quaternion.copy(qa(QZ, -s * g('root.tilt'))).multiply(post.sideZ ? qa(QZ, s * post.sideZ) : post.q).multiply(qa(QZ, -s * g('pelvis.tilt')));
+  B.root.quaternion.copy(qa(QX, g('root.pitch'))).multiply(qa(QZ, -s * g('root.tilt'))).multiply(post.sideZ ? qa(QZ, s * post.sideZ) : post.q).multiply(qa(QZ, -s * g('pelvis.tilt')));
   // 脊柱
   const tr = ['L5', 'L3', 'T12', 'T7'];
   const THOR = [0, 0.1, 0.45, 0.45];   // thor.flex：只弯胸椎（卷腹时腰贴地）
@@ -369,9 +386,11 @@ function applyPose(P, sd, both) {
     B['gird_' + side].quaternion.copy(qMul(qa(QY, sg * (v('gird#.prot') + Math.max(0, fl - 90) * 0.1)), qa(QZ, -sg * (v('gird#.elev') + up * 0.3))));
     B['sh_' + side].quaternion.copy(qMul(qa(QY, sg * v('sh#.hz')), qa(QX, -fl), qa(QZ, -sg * ab), qa(QY, -sg * v('sh#.er'))));
     B['el_' + side].quaternion.setFromAxisAngle(rig.side[side].elAxis, v('el#.flex') * D2R);
+    B['fa_' + side].quaternion.setFromAxisAngle(rig.side[side].faAxis, -sg * v('fa#.pro') * D2R);
+    B['wr_' + side].quaternion.copy(qMul(qa(QX, -v('wr#.flex')), qa(QZ, -sg * v('wr#.dev'))));
     B['hip_' + side].quaternion.copy(qMul(qa(QX, -v('hip#.flex')), qa(QZ, -sg * v('hip#.abd')), qa(QY, -sg * v('hip#.er'))));
-    B['kn_' + side].quaternion.copy(qa(QX, v('kn#.flex')));
-    B['an_' + side].quaternion.copy(qa(QX, -v('an#.df')));
+    B['kn_' + side].quaternion.copy(qMul(qa(QX, v('kn#.flex')), qa(QY, sg * v('kn#.ir'))));
+    B['an_' + side].quaternion.copy(qMul(qa(QX, -v('an#.df')), qa(QZ, sg * v('an#.inv'))));
   }
   B.root.updateMatrixWorld(true);
 }
@@ -388,7 +407,7 @@ const lmWorld = (key, sd) => {
 };
 function jointWorld(name, sd) {
   const o = sd === 'r' ? 'l' : 'r';
-  const n = name.replace(/O$/, '_' + o).replace(/^(gird|sh|el|hip|kn|an)$/, '$1_' + sd);
+  const n = name.replace(/O$/, '_' + o).replace(/^(gird|sh|el|fa|wr|hip|kn|an)$/, '$1_' + sd);
   if (rig.B[n]) return rig.B[n].getWorldPosition(new THREE.Vector3());
   return lmWorld(name, sd)?.p || null;
 }
@@ -456,6 +475,11 @@ const FRAMES = {
   neck: ['headTop', 'chin', 'C7', 'sh', 'shO', 'T7'],
   shoulder: ['headTop', 'C7', 'sh', 'shO', 'el', 'T12'],
   arm: ['sh', 'el', 'fist', 'T7'],
+  forearm: ['el', 'wr', 'fist', 'sh'],
+  leg: ['hip', 'kn', 'an', 'foot', 'root'],
+  legs: ['root', 'hip', 'hipO', 'kn', 'knO', 'an', 'anO'],
+  lower: ['T12', 'root', 'hip', 'hipO', 'kn', 'knO', 'an', 'anO'],
+  foot: ['kn', 'an', 'foot', 'toes', 'heel'],
   upper: ['headTop', 'sh', 'shO', 'el', 'elO', 'fist', 'fistO', 'T12', 'root'],
   trunk: ['headTop', 'sh', 'shO', 'root', 'hip', 'hipO', 'kn', 'knO'],
   body: ['headTop', 'sh', 'shO', 'fist', 'fistO', 'root', 'kn', 'knO', 'an', 'anO'],

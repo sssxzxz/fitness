@@ -3,9 +3,11 @@
 //   trunk / neck / head：flex 前屈+（thor.flex 只弯胸椎） · lat 向测试侧侧屈+ · rot 向测试侧旋转+
 //   jaw：open 张口+ · fwd 前伸（米）· shift 向测试侧平移（米）
 //   gird（肩带）：elev 上提+ · prot 前伸+；sh（肩）：flex 前屈 · abd 外展 · er 外旋 · hz 水平内收
-//   el / kn：flex；hip：flex abd er；an：df 背屈+；pelvis：tilt 测试侧骨盆上提+
+//   el：flex；fa：pro 前臂旋前+（0 = 解剖位掌心朝前）；wr：flex 屈腕+ · dev 桡偏+
+//   hip：flex abd er；kn：flex · ir 小腿内旋+；an：df 背屈+ · inv 内翻+；pelvis：tilt 测试侧骨盆上提+
+//   root.pitch：整体绕左右轴转（仰卧时负值 = 头端放低，臀桥用）
 //   后缀 O = 对侧，如 shO.flex
-// 姿势 posture：stand 站 · sit 坐 · supine 仰卧 · supineKB 仰卧屈膝 · prone 俯卧 · quad 四点跪 · side 侧卧（测试侧贴地）
+// 姿势 posture：stand 站 · sit 坐 · supine 仰卧 · supineKB 仰卧屈膝 · prone 俯卧 · quad 四点跪 · side 侧卧（测试侧贴地）· sideU 侧卧（测试侧在上）
 // root.y 骨盆离地高度（米）· root.tilt 侧卧时头端抬高（度）
 // force：阻力箭头 {at: 体表参考点, dir: 力的方向（以身体为参照：+x 身体左侧，+y 头侧，+z 身体前方；按测右侧写）}
 
@@ -161,7 +163,7 @@ const A = {
   },
   ql: {
     '站姿提髋': ISO({ 'pelvis.tilt': 11, 'trunk.lat': 11, 'hip.abd': -11, 'hipO.abd': 11 }, { c: '一腿悬空、膝伸直，只靠腰侧把悬空侧骨盆向上提', i: '保持', frame: 'trunk', view: V.back }),
-    '侧桥': ISO({ 'root.y': 0.07, 'root.tilt': 4.9, 'trunk.lat': 12.6 }, { posture: 'side', c: '侧卧，前臂撑地，把骨盆抬离地面，身体成一直线', i: '保持：贴地一侧的腰方肌和腹斜肌发力', e: '慢慢放下骨盆', frame: 'body', view: [0, 0.35, 1] }),
+    '侧桥': ISO({ 'root.y': 0.07, 'root.tilt': 4.9, 'trunk.lat': 12.6 }, { posture: 'side', base: { 'root.tilt': 7.4, 'sh.abd': 90, 'el.flex': 90, 'trunk.lat': -12.6 }, c: '侧卧，前臂撑地，把骨盆抬离地面，身体成一直线', i: '保持：贴地一侧的腰方肌和腹斜肌发力', e: '慢慢放下骨盆', frame: 'body', view: [0, 0.35, 1] }),
     '拉伸确认': STR({ 'sh.flex': 170, 'trunk.lat': -25, 'hip.abd': -8 }, { c: '手臂上举，向对侧侧屈', frame: 'trunk', view: V.back }),
   },
   mid_trap: {
@@ -205,9 +207,219 @@ const A = {
   },
 };
 
+
+// ═════════ 上肢、下肢、骨盆 ═════════
+const ARMF = { 'sh.flex': 80 };                       // 手臂向前伸直（掌心朝上）
+const ARMF_PRO = { 'sh.flex': 80, 'fa.pro': 150 };    // 手臂向前伸直、掌心朝下
+const SIT_EL = { 'el.flex': 90 };
+const STAND1 = { 'hipO.flex': 40, 'knO.flex': 80 };   // 单腿站（对侧抬起）
+const LUNGE = { 'hip.flex': -12, 'hipO.flex': 30, 'knO.flex': 40, 'anO.df': 18, 'root.y': -0.04, 'trunk.flex': 8, 'sh.flex': 75, 'shO.flex': 75 };
+const RAISE = (o = {}) => ({ dur: 4, keys: [[0, {}], [0.35, { 'root.y': 0.075, 'an.df': -38, ...(o.both ? { 'anO.df': -38 } : {}), ...(o.inv ? { 'an.inv': o.inv, 'anO.inv': o.inv } : {}) }], [0.5, { 'root.y': 0.075, 'an.df': -38, ...(o.both ? { 'anO.df': -38 } : {}), ...(o.inv ? { 'an.inv': o.inv, 'anO.inv': o.inv } : {}) }], [1, {}]],
+  phases: [[0, 0.35, 'con', o.c || '踮脚到最高'], [0.35, 0.5, 'iso', o.i || '顶端停一下'], [0.5, 1, 'ecc', o.e || '慢慢放下，再重复，数次数']], frame: 'lower', view: o.view || V.rb, ...o });
+const PULSE_HAND = (c, i, o = {}) => PULSE({ base: { 'el.flex': 90, ...(o.base || {}) }, c, i, frame: 'forearm', view: [-0.8, 0.5, 0.6], ...o });
+const SLR = er => STR({ 'hip.flex': 70, 'hip.er': er }, { posture: 'supine', c: '仰卧，膝伸直，用毛巾把腿慢慢抬高', i: '保持 20–30 秒：大腿后侧被拉长（黄色）', frame: 'legs', view: V.supSide });
+
+const L = {
+  delt_ant: {
+    '抗阻前举': ISO({ 'sh.flex': 90 }, { posture: 'sit', c: '手臂伸直向前举到与肩同高，拇指朝上', i: '他人在前臂向下压，保持', force: [{ at: 'forearm', dir: [0, -1, 0] }], frame: 'shoulder', view: V.rf }),
+    '拉伸确认': STR({ 'sh.flex': -35, 'shO.flex': -35, 'sh.er': 20, 'shO.er': 20, 'gird.prot': -6, 'girdO.prot': -6 }, { c: '双手在背后相扣，伸直手臂向后上抬', frame: 'upper', view: V.rf, bilateral: true }),
+  },
+  delt_mid: {
+    '抗阻侧举': ISO({ 'sh.abd': 90, 'el.flex': 90 }, { c: '手臂侧抬到 90°、屈肘 90°', i: '他人在肘外侧向下压，保持', force: [{ at: 'arm', dir: [0, -1, 0] }], frame: 'shoulder', view: V.front }),
+    '拉伸确认': STR({ 'sh.flex': -15, 'sh.abd': -20, 'sh.er': -50, 'el.flex': 70 }, { c: '手臂放到背后，向对侧拉（背后内收）', frame: 'shoulder', view: V.rb }),
+  },
+  delt_post: {
+    '俯卧水平外展': ISO({ 'sh.abd': 88, 'el.flex': 90 }, { posture: 'prone', start: { 'sh.flex': 85, 'el.flex': 90 }, c: '手臂垂在床边、屈肘 90°，把上臂向天花板方向抬到与身体平', i: '他人在肘上方向下压，保持', force: [{ at: 'arm', dir: [0, 0, 1] }], frame: 'shoulder', view: V.proSide }),
+    '拉伸确认': STR({ 'sh.flex': 90, 'sh.hz': 40 }, { c: '交叉臂拉伸：手臂横过胸前，另一手拉向胸口', frame: 'shoulder', view: V.front }),
+  },
+  supraspinatus: {
+    '空罐试验': ISO({ 'sh.abd': 88, 'shO.abd': 88, 'sh.hz': 30, 'shO.hz': 30, 'sh.er': -90, 'shO.er': -90 }, { c: '双臂在身体前斜 30° 方向抬到 90°，拇指朝下', i: '他人在双前臂向下压，比较两侧', force: [{ at: 'forearm', dir: [0, -1, 0] }, { at: 'forearmO', dir: [0, -1, 0] }], frame: 'upper', view: V.front, bilateral: true }),
+    '疼痛弧观察': { dur: 7, keys: [[0, {}], [0.45, { 'sh.abd': 170, 'sh.er': 45 }], [0.55, { 'sh.abd': 170, 'sh.er': 45 }], [1, {}]],
+      phases: [[0, 0.2, 'con', '手臂从体侧慢慢侧抬'], [0.2, 0.36, 'con', '60°–120°：这一段疼痛、过了又减轻，提示肩峰下撞击'], [0.36, 0.55, 'con', '抬到头顶'], [0.55, 1, 'ecc', '慢慢放下，再留意中段']], frame: 'upper', view: V.front },
+    '拉伸确认': STR({ 'sh.flex': -10, 'sh.er': -80, 'el.flex': 95, 'sh.hz': 10 }, { c: '手背贴在下背部，另一手把手肘轻轻向前拉', frame: 'shoulder', view: V.rf }),
+  },
+  infraspinatus: {
+    '抗阻外旋': ISO({ 'el.flex': 90, 'sh.er': 35 }, { start: { 'el.flex': 90 }, c: '上臂贴身、屈肘 90°，前臂向外转', i: '他人在前臂外侧向内给阻力，保持', force: [{ at: 'forearm', dir: [1, 0, 0] }], frame: 'upper', view: [-0.25, 0.55, 1] }),
+    '拉伸确认': STR({ 'sh.er': -55 }, { posture: 'side', base: { 'sh.flex': 90, 'el.flex': 90, 'sh.er': -90 }, c: '睡姿拉伸：侧卧压在测试侧，上臂与身体成 90°、屈肘 90°', i: '另一手把前臂向床面压（内旋），保持', frame: 'shoulder', view: [0, 0.6, 1] }),
+  },
+  subscapularis: {
+    '离背试验': ISO({ 'sh.er': -22 }, { base: { 'sh.flex': -15, 'sh.er': -78, 'el.flex': 100 }, c: '手背放在下背部，把手抬离背部', i: '他人在手掌给轻阻力，保持', force: [{ at: 'hand', dir: [0, 0, 1] }], frame: 'shoulder', view: [-0.6, 0.2, -1] }),
+    '压腹试验': PULSE({ base: { 'el.flex': 95, 'sh.er': -62, 'sh.flex': 18 }, c: '手掌放在肚子上，手肘保持在身体前方', i: '用力把手掌压向肚子，手肘不要往后掉', frame: 'shoulder', view: V.rf }),
+    '拉伸确认': STR({ 'el.flex': 90, 'sh.er': 60 }, { start: { 'el.flex': 90 }, c: '门框外旋拉伸：上臂贴身、屈肘 90°，前臂抵住门框，身体转开', frame: 'shoulder', view: [-0.3, 0.7, 1] }),
+  },
+  teres_major: {
+    '抗阻后伸内收': ISO({ 'sh.flex': -20 }, { posture: 'prone', base: { 'sh.flex': -15, 'sh.er': -75, 'el.flex': 100 }, c: '手背放在腰后，把手肘向上抬', i: '他人在手肘向下、向外压，保持', force: [{ at: 'arm', dir: [-0.5, 0, 1] }], frame: 'upper', view: V.proTop }),
+    '拉伸确认': STR({ 'sh.flex': 175, 'sh.er': 40, 'trunk.lat': -20 }, { c: '手臂上举过头并外旋，向对侧侧屈', frame: 'upper', view: V.rb }),
+  },
+  biceps: {
+    '抗阻屈肘旋后': ISO({ 'el.flex': 95, 'fa.pro': -15 }, { posture: 'sit', start: SIT_EL, c: '掌心朝上、屈肘 90°，试图把掌心再往外转', i: '他人向下压前臂，保持', force: [{ at: 'forearm', dir: [0, -1, 0] }], frame: 'arm', view: V.rf }),
+    'Speed 试验（长头腱）': ISO({ 'sh.flex': 75 }, { c: '手臂伸直、掌心朝上，向前抬到 60°–90°', i: '他人在前臂向下压，留意肩前方是否痛', force: [{ at: 'forearm', dir: [0, -1, 0] }], frame: 'shoulder', view: V.rf }),
+    '拉伸确认': STR({ 'sh.flex': -40, 'sh.abd': 20, 'fa.pro': 90 }, { c: '手臂伸直放在身后墙上，掌心朝下，身体慢慢转开', frame: 'shoulder', view: V.rf }),
+  },
+  brachialis: {
+    '掌心朝下抗阻屈肘': ISO({ 'el.flex': 95, 'fa.pro': 150 }, { posture: 'sit', start: { 'el.flex': 90, 'fa.pro': 150 }, c: '掌心朝下屈肘 90°', i: '他人向下压前臂，保持', force: [{ at: 'forearm', dir: [0, -1, 0] }], frame: 'arm', view: V.rf }),
+    '拉伸确认': STR({ 'el.flex': -6 }, { c: '把肘完全伸直，轻轻再往后压', frame: 'arm', view: V.right }),
+  },
+  coracobrachialis: {
+    '抗阻前屈内收': ISO({ 'sh.flex': 60, 'sh.hz': 20, 'el.flex': 140 }, { c: '屈肘到底、掌心朝上，手臂向前并向内抬', i: '他人在肘部向外下方推，保持', force: [{ at: 'arm', dir: [-1, -0.5, 0] }], frame: 'shoulder', view: V.rf }),
+    '拉伸确认': STR({ 'sh.flex': -30, 'sh.abd': 40, 'sh.er': 30 }, { c: '手臂向后伸展并外展', frame: 'shoulder', view: V.rf }),
+  },
+  triceps: {
+    '抗阻伸肘': ISO({ 'el.flex': 82 }, { posture: 'sit', start: SIT_EL, c: '屈肘 90°，向下伸肘', i: '他人向上托住前臂给阻力，保持', force: [{ at: 'forearm', dir: [0, 1, 0] }], frame: 'arm', view: V.right }),
+    '举手过头伸肘（长头）': ISO({ 'sh.flex': 170, 'el.flex': 100 }, { start: { 'sh.flex': 170, 'el.flex': 135 }, c: '手臂举过头，屈肘让手落到颈后，再向上伸肘', i: '他人在前臂给阻力，保持', force: [{ at: 'forearm', dir: [0, -1, 0] }], frame: 'upper', view: V.rb }),
+    '拉伸确认': STR({ 'sh.flex': 175, 'el.flex': 150 }, { c: '手臂举过头、屈肘让手落到背后，另一手把肘向后下方推', frame: 'upper', view: V.rb }),
+  },
+  brachioradialis: {
+    '拇指朝上抗阻屈肘': ISO({ 'el.flex': 95, 'fa.pro': 80 }, { posture: 'sit', start: { 'el.flex': 90, 'fa.pro': 80 }, c: '拇指朝上、屈肘 90°', i: '他人向下压前臂，保持', force: [{ at: 'forearm', dir: [0, -1, 0] }], frame: 'arm', view: V.rf }),
+    '拉伸确认': STR({ ...ARMF_PRO, 'wr.flex': 60 }, { c: '肘伸直、掌心朝下，把手腕向下屈', frame: 'forearm', view: V.rf }),
+  },
+  pronator_teres: {
+    '抗阻旋前': ISO({ 'el.flex': 90, 'fa.pro': 45 }, { posture: 'sit', start: SIT_EL, c: '屈肘 90°、掌心朝上，用力把掌心转向下', i: '他人握住你的手对抗，保持', frame: 'forearm', view: [-0.6, 0.6, 1] }),
+    '拉伸确认': STR({ ...ARMF, 'fa.pro': -25 }, { c: '肘伸直、掌心朝上，把前臂继续往外转（旋后）', frame: 'forearm', view: V.rf }),
+  },
+  supinator: {
+    '伸肘抗阻旋后': ISO({ ...ARMF, 'fa.pro': 100 }, { start: ARMF_PRO, c: '肘伸直、掌心朝下，把掌心转向上', i: '他人握住手对抗，保持', frame: 'forearm', view: [-0.6, 0.6, 1] }),
+    '拉伸确认': STR({ ...ARMF, 'fa.pro': 165 }, { c: '肘伸直，把前臂旋前到底', frame: 'forearm', view: V.rf }),
+  },
+  wrist_flexors: {
+    '高尔夫球肘试验': ISO({ ...ARMF, 'wr.flex': 35 }, { start: ARMF, c: '肘伸直、掌心朝上，用力屈腕', i: '他人压住手掌对抗，留意肘内侧是否痛', force: [{ at: 'hand', dir: [0, -1, 0] }], frame: 'forearm', view: V.rf }),
+    '拉伸确认': STR({ ...ARMF, 'wr.flex': -65 }, { c: '肘伸直、掌心朝前，另一手把手指和手掌向后扳', frame: 'forearm', view: V.rf }),
+  },
+  finger_flexors: {
+    '分离屈指': PULSE_HAND('其他手指按住伸直，只弯一根手指的中间关节（指浅屈肌）', '再固定中间关节，只弯指尖关节（指深屈肌）', {}),
+    '拉伸确认': STR({ ...ARMF, 'wr.flex': -65 }, { c: '肘伸直、掌心朝前，把手指和手腕一起向后扳', frame: 'forearm', view: V.rf }),
+  },
+  wrist_extensors: {
+    '网球肘试验（Cozen）': ISO({ ...ARMF_PRO, 'wr.flex': -35 }, { start: ARMF_PRO, c: '肘伸直、掌心朝下、握拳，用力伸腕', i: '他人压住手背对抗，留意肘外侧是否痛', force: [{ at: 'hand', dir: [0, -1, 0] }], frame: 'forearm', view: V.rf }),
+    '中指抗阻伸直（Maudsley）': PULSE({ base: ARMF_PRO, c: '手臂伸直、掌心朝下、手指伸直', i: '他人向下压中指，你保持中指伸直', force: [{ at: 'hand', dir: [0, -1, 0] }], frame: 'forearm', view: V.rf }),
+    '拉伸确认': STR({ ...ARMF_PRO, 'wr.flex': 70, 'wr.dev': -15 }, { c: '肘伸直、掌心朝下，把手背向下压，略向小指侧偏', frame: 'forearm', view: V.rf }),
+  },
+  finger_extensors: {
+    '抗阻伸指': PULSE_HAND('手掌朝下放平，把手指一根根抬起', '他人在指背给阻力，保持', { base: { 'el.flex': 90, 'fa.pro': 150 }, force: [{ at: 'hand', dir: [0, -1, 0] }] }),
+    '拉伸确认': STR({ ...ARMF_PRO, 'wr.flex': 70 }, { c: '握拳，再把手腕向下屈', frame: 'forearm', view: V.rf }),
+  },
+  apl_epb: {
+    '握拳尺偏试验（Finkelstein / Eichhoff）': { dur: 5, base: { 'sh.flex': 50, 'el.flex': 30, 'fa.pro': 80 }, keys: [[0, {}], [0.38, { 'wr.dev': -30 }], [0.62, { 'wr.dev': -30 }], [1, {}]],
+      phases: [[0, 0.38, 'str', '拇指握在拳头里，把手腕向小指侧弯'], [0.38, 0.62, 'str', '手腕拇指侧尖锐疼痛、明显重于对侧 → 提示腱鞘炎'], [0.62, 1, 'rel', '回正']], frame: 'forearm', view: V.front },
+    '抗阻伸拇': PULSE_HAND('拇指向外上方张开', '他人向内压拇指，保持', { base: { 'el.flex': 90, 'fa.pro': 80 } }),
+    '拉伸确认': STR({ 'wr.dev': -18 }, { base: { 'sh.flex': 50, 'el.flex': 30, 'fa.pro': 80 }, c: '拇指收进拳头，轻轻向小指侧弯（不痛的范围）', frame: 'forearm', view: V.front }),
+  },
+  thenar: {
+    '抗阻对掌': PULSE_HAND('拇指尖和小指尖捏成「O」形', '他人试图把两指拉开，保持', {}),
+    '夹纸试验（Froment 征）': PULSE_HAND('拇指与示指侧面夹住一张纸', '他人往外抽纸，观察拇指末节是否弯曲代偿', { base: { 'el.flex': 90, 'fa.pro': 80 } }),
+  },
+
+  gmax: {
+    '俯卧屈膝伸髋': ISO({ 'hip.flex': -14 }, { posture: 'prone', base: { 'kn.flex': 90 }, c: '俯卧屈膝 90°，把大腿抬离床面', i: '他人在大腿后面向下压，保持', force: [{ at: 'thigh', dir: [0, 0, 1] }], frame: 'lower', view: V.proSide }),
+    '单腿臀桥': { posture: 'supineKB', dur: 5, keys: [[0, { 'knO.flex': -110 }], [0.35, { 'root.y': 0.2, 'root.pitch': -22, 'hip.flex': -45, 'kn.flex': -15, 'hipO.flex': -45, 'knO.flex': -110 }], [0.6, { 'root.y': 0.2, 'root.pitch': -22, 'hip.flex': -45, 'kn.flex': -15, 'hipO.flex': -45, 'knO.flex': -110 }], [1, { 'knO.flex': -110 }]],
+      phases: [[0, 0.35, 'con', '对侧腿伸直抬起，测试侧脚跟发力把骨盆抬高'], [0.35, 0.6, 'iso', '保持 5 秒，骨盆不下沉、不转动'], [0.6, 1, 'ecc', '慢慢放下']], frame: 'lower', view: V.supSide },
+    '拉伸确认': STR({ 'hip.flex': 70, 'hip.abd': -15, 'kn.flex': 20 }, { posture: 'supineKB', c: '仰卧抱膝，把膝盖拉向对侧肩膀', frame: 'lower', view: V.supSide }),
+  },
+  gmed: {
+    '侧卧抗阻外展': ISO({ 'hip.abd': 30, 'hip.flex': -6, 'hip.er': -5 }, { posture: 'sideU', c: '侧卧，上方腿伸直、略向后、脚尖略朝下，向上抬', i: '他人在脚踝上方向下压，保持', force: [{ at: 'shin', dir: [1, 0, 0] }], frame: 'legs', view: [0, 0.4, 1] }),
+    '单腿站立（Trendelenburg）': ISO(STAND1, { c: '抬起对侧腿，用测试侧单腿站立', i: '保持 30 秒：臀中肌弱时，抬腿侧骨盆会下沉', e: '放下', frame: 'lower', view: V.back }),
+    '拉伸确认': STR({ 'hip.abd': -15, 'hip.flex': -8, 'trunk.lat': -10, 'hipO.flex': 5 }, { c: '站立交叉腿，测试侧腿在后，髋向测试侧推出', frame: 'lower', view: V.back }),
+  },
+  gmin: {
+    '侧卧外展+内旋': ISO({ 'hip.abd': 28, 'hip.flex': 10, 'hip.er': -25 }, { posture: 'sideU', c: '侧卧，上方腿略向前、脚尖向内转，向上抬', i: '他人在脚踝上方向下压，保持', force: [{ at: 'shin', dir: [1, 0, 0] }], frame: 'legs', view: [0, 0.4, 1] }),
+    '拉伸确认': STR({ 'hip.flex': 50, 'hip.er': 40, 'hip.abd': 25, 'hipO.flex': 45 }, { posture: 'supineKB', c: '仰卧，测试侧脚踝放在对侧膝上，把对侧膝拉向胸口', frame: 'lower', view: V.supTop }),
+  },
+  tfl: {
+    '抗阻屈髋外展内旋': ISO({ 'hip.flex': 30, 'hip.abd': 20, 'hip.er': -20 }, { posture: 'supine', c: '仰卧，腿伸直略抬起、向外展、脚尖向内', i: '他人在小腿外侧向内下方压，保持', force: [{ at: 'shin', dir: [0.6, 0, -1] }], frame: 'legs', view: V.supTop }),
+    'Ober 试验（紧张度）': { posture: 'sideU', dur: 6, keys: [[0, { 'kn.flex': 90 }], [0.3, { 'hip.abd': 30, 'hip.flex': -10, 'kn.flex': 90 }], [0.45, { 'hip.abd': 30, 'hip.flex': -10, 'kn.flex': 90 }], [0.75, { 'hip.abd': -6, 'hip.flex': -10, 'kn.flex': 90 }], [1, { 'kn.flex': 90 }]],
+      phases: [[0, 0.45, 'rel', '他人托住上方腿，屈膝 90°，把大腿向后伸、向外展'], [0.45, 0.75, 'str', '放手让大腿自然落下：落不到水平线以下 → 阔筋膜张肌 / 髂胫束偏紧'], [0.75, 1, 'rel', '放松']], frame: 'legs', view: [0, 0.4, 1] },
+    '拉伸确认': STR({ 'hip.abd': -15, 'hip.flex': -15, 'trunk.lat': -15 }, { c: '站立交叉腿，测试侧腿在后，髋向外推，上身向对侧侧屈', frame: 'lower', view: V.back }),
+  },
+  piriformis: {
+    '坐姿抗阻外旋': ISO({ 'hip.er': 30 }, { posture: 'sit', c: '坐在床边，把脚往内侧摆（髋外旋）', i: '他人在脚踝内侧向外给阻力，保持', force: [{ at: 'shin', dir: [-1, 0, 0] }], frame: 'legs', view: V.front }),
+    'FAIR 试验': { posture: 'sideU', dur: 5.5, keys: [[0, { 'hip.flex': 60, 'kn.flex': 90 }], [0.38, { 'hip.flex': 60, 'kn.flex': 90, 'hip.abd': -22, 'hip.er': -20 }], [0.65, { 'hip.flex': 60, 'kn.flex': 90, 'hip.abd': -22, 'hip.er': -20 }], [1, { 'hip.flex': 60, 'kn.flex': 90 }]],
+      phases: [[0, 0.38, 'str', '侧卧，测试侧在上，屈髋 60°、屈膝，膝盖向床面落（屈曲—内收—内旋）'], [0.38, 0.65, 'str', '保持：臀部深处痛或向大腿后侧放射 → 提示梨状肌'], [0.65, 1, 'rel', '回位']], frame: 'legs', view: [0, 0.5, 1] },
+    '拉伸确认': STR({ 'hip.flex': 50, 'hip.er': 45, 'hip.abd': 25, 'hipO.flex': 45 }, { posture: 'supineKB', c: '仰卧 4 字：测试侧脚踝放在对侧膝上，把对侧大腿拉向胸口', frame: 'lower', view: V.supTop }),
+  },
+  iliopsoas: {
+    '坐姿高位屈髋': ISO({ 'hip.flex': 22 }, { posture: 'sit', c: '坐在床边，把膝盖抬离床面（屈髋超过 90°）', i: '他人在大腿上向下压，保持', force: [{ at: 'thigh', dir: [0, -1, 0] }], frame: 'legs', view: V.sitSide }),
+    'Thomas 试验（紧张度）': { posture: 'supine', dur: 5, keys: [[0, {}], [0.4, { 'hipO.flex': 120, 'knO.flex': 130, 'hip.flex': -12, 'kn.flex': 75 }], [1, { 'hipO.flex': 120, 'knO.flex': 130, 'hip.flex': -12, 'kn.flex': 75 }]],
+      phases: [[0, 0.4, 'rel', '仰卧在床边，抱紧对侧膝盖，测试侧腿自然垂下'], [0.4, 1, 'str', '垂下的大腿翘离床面 → 髂腰肌偏紧（此处演示正常：大腿贴床）']], frame: 'lower', view: V.supSide },
+    '拉伸确认': STR({ 'hip.flex': -15, 'trunk.flex': -5 }, { base: { 'root.y': -0.38, 'hipO.flex': 90, 'knO.flex': 90, 'kn.flex': 95, 'hip.flex': -5, 'an.df': -40 }, c: '半跪，后膝着地：夹臀、骨盆后倾，身体略前移', frame: 'lower', view: V.right }),
+  },
+  pelvic_floor: {
+    '盆底收缩确认': PULSE({ posture: 'supineKB', dur: 6, c: '想象憋住尿和忍住排气，把会阴部向上、向内提起', i: '保持 5–10 秒，正常呼吸，不憋气、不夹臀', e: '完全放松 10 秒', frame: 'lower', view: [-0.6, 0.6, 0.8], bilateral: true }),
+    '咳嗽观察': PULSE({ c: '用力咳嗽或原地跳', i: '盆底应同步收紧，不漏尿', frame: 'lower', view: V.rf, bilateral: true }),
+    '拉伸确认': STR({}, { base: { 'root.y': -0.42, 'hip.flex': 105, 'hipO.flex': 105, 'kn.flex': 120, 'knO.flex': 120, 'an.df': 30, 'anO.df': 30, 'hip.abd': 15, 'hipO.abd': 15, 'trunk.flex': 20, 'sh.flex': 70, 'shO.flex': 70 },
+      c: '深蹲扶住支撑物', i: '吸气时让会阴部放松下沉（盆底被拉长）', frame: 'lower', view: V.rf, bilateral: true }),
+  },
+  rectus_femoris: {
+    '抗阻伸膝+屈髋': ISO({ 'kn.flex': -85, 'hip.flex': 10 }, { posture: 'sit', c: '坐在床边，把小腿伸直并把大腿略抬起', i: '他人在小腿前面向下压，保持', force: [{ at: 'shin', dir: [0, -1, 0] }], frame: 'legs', view: V.sitSide }),
+    'Thomas 试验': { posture: 'supine', dur: 5, keys: [[0, {}], [0.4, { 'hipO.flex': 120, 'knO.flex': 130, 'hip.flex': -12, 'kn.flex': 45 }], [1, { 'hipO.flex': 120, 'knO.flex': 130, 'hip.flex': -12, 'kn.flex': 45 }]],
+      phases: [[0, 0.4, 'rel', '同 Thomas 姿势：抱紧对侧膝盖'], [0.4, 1, 'str', '垂下的小腿伸直前翘、屈不到 90° → 股直肌偏紧（此处演示偏紧）']], frame: 'lower', view: V.supSide },
+    '拉伸确认': STR({ 'kn.flex': 140, 'hip.flex': -10 }, { c: '站立，把脚跟拉向臀部，夹臀、骨盆后倾', frame: 'lower', view: V.right }),
+  },
+  quads_vasti: {
+    '抗阻伸膝': ISO({ 'kn.flex': -80 }, { posture: 'sit', c: '坐在床边，从屈膝 90° 开始伸膝', i: '他人在小腿前面向下压；接近伸直时再测一次', force: [{ at: 'shin', dir: [0, -1, 0] }], frame: 'legs', view: V.sitSide }),
+    '单腿下台阶': DYN({ 'root.y': -0.09, 'hip.flex': 35, 'kn.flex': 60, 'an.df': 25, 'trunk.flex': 10, 'hipO.flex': 15, 'knO.flex': 5 }, { c: '单脚站在台阶边，慢慢屈膝让另一只脚跟轻触地面', i: '膝盖对准第二脚趾，不内扣', e: '站回来', frame: 'lower', view: V.rf }),
+    '拉伸确认': STR({ 'kn.flex': 140 }, { posture: 'prone', c: '俯卧，把脚跟拉向臀部', frame: 'lower', view: V.proSide }),
+  },
+  sartorius: {
+    '抗阻盘腿': ISO({ 'hip.flex': 10, 'hip.abd': 25, 'hip.er': 40, 'kn.flex': 20 }, { posture: 'sit', c: '坐姿，把测试侧脚跟往对侧膝盖方向滑（4 字）', i: '他人一手推膝外侧、一手推脚踝内侧，保持', force: [{ at: 'thigh', dir: [1, 0, 0] }, { at: 'shin', dir: [-1, 0, 0] }], frame: 'legs', view: V.front }),
+    '拉伸确认': STR({ 'kn.flex': 130, 'hip.flex': -15, 'hip.abd': -10 }, { posture: 'sideU', c: '侧卧股四头肌拉伸，大腿略向后伸并内收', frame: 'legs', view: [0, 0.4, 1] }),
+  },
+  adductors: {
+    '仰卧夹球（挤压试验）': PULSE({ posture: 'supineKB', base: { 'hip.abd': -4, 'hipO.abd': -4 }, c: '仰卧屈膝，双膝间夹球', i: '用最大力夹紧 5 秒，留意腹股沟或大腿内侧是否痛', frame: 'lower', view: V.supTop, bilateral: true }),
+    '侧卧抗阻内收': ISO({ 'hip.abd': -20 }, { posture: 'side', base: { 'hipO.flex': 60, 'knO.flex': 80 }, c: '侧卧，测试侧在下，下方腿伸直向上抬', i: '他人在膝内侧向下压，保持', force: [{ at: 'thigh', dir: [-1, 0, 0] }], frame: 'legs', view: [0, 0.4, 1] }),
+    '拉伸确认': STR({ 'hip.abd': 35, 'hipO.abd': 35, 'hip.er': 45, 'hipO.er': 45, 'kn.flex': 30, 'knO.flex': 30 }, { posture: 'sit', c: '蝴蝶式：脚掌相对，膝盖向下压', frame: 'legs', view: V.front, bilateral: true }),
+  },
+  hams_lat: {
+    '俯卧屈膝（脚尖朝外）': ISO({ 'kn.flex': 60, 'kn.ir': -15 }, { posture: 'prone', c: '俯卧，屈膝约 60°，脚尖朝外（小腿外旋）', i: '他人在脚跟后面向下压，保持', force: [{ at: 'heel', dir: [0, -0.5, 1] }], frame: 'legs', view: V.proSide }),
+    '拉伸确认': SLR(-10),
+  },
+  hams_med: {
+    '俯卧屈膝（脚尖朝内）': ISO({ 'kn.flex': 60, 'kn.ir': 15 }, { posture: 'prone', c: '俯卧，屈膝约 60°，脚尖朝内（小腿内旋）', i: '他人在脚跟后面向下压，保持', force: [{ at: 'heel', dir: [0, -0.5, 1] }], frame: 'legs', view: V.proSide }),
+    '拉伸确认': SLR(10),
+  },
+  gastrocnemius: {
+    '直膝单腿提踵': RAISE({ base: STAND1, c: '单腿站立，膝伸直，踮脚到最高' }),
+    '拉伸确认': STR({ 'an.df': 18 }, { base: LUNGE, c: '面墙弓步，后腿伸直、脚跟着地，身体前倾', frame: 'lower', view: V.right }),
+  },
+  soleus: {
+    '屈膝单腿提踵': RAISE({ base: { ...STAND1, 'hip.flex': 15, 'kn.flex': 30, 'an.df': 15, 'root.y': -0.03 }, c: '单腿站立，膝盖弯约 30°，踮脚到最高' }),
+    '拉伸确认': STR({ 'an.df': 25, 'kn.flex': 25, 'hip.flex': 10 }, { base: { ...LUNGE, 'hip.flex': -2, 'root.y': -0.06 }, c: '面墙弓步，后腿屈膝、脚跟着地', frame: 'lower', view: V.right }),
+  },
+  tibialis_anterior: {
+    '抗阻勾脚内翻': ISO({ 'an.df': 20, 'an.inv': 15 }, { posture: 'sit', c: '坐姿，脚向上勾并向内转', i: '他人在脚背内侧向下外方压，保持', force: [{ at: 'foot', dir: [-0.6, -1, 0] }], frame: 'foot', view: [-0.6, 0.4, 1] }),
+    '脚跟走路': DYN({ 'an.df': 25, 'anO.df': 25, 'root.y': 0.02 }, { c: '抬起脚尖，只用脚跟站 / 走', i: '保持：脚尖抬不起、拍地 → 胫骨前肌无力', frame: 'lower', view: V.right, bilateral: true }),
+    '拉伸确认': STR({ 'an.df': -45 }, { posture: 'sit', c: '脚背绷直（跪坐在脚背上的效果）', frame: 'foot', view: V.right }),
+  },
+  fibularis: {
+    '抗阻外翻': ISO({ 'an.df': -15, 'an.inv': -20 }, { posture: 'sit', start: { 'an.df': -15 }, c: '坐姿，脚尖略向下，把脚底向外转', i: '他人在脚外侧向内给阻力，保持', force: [{ at: 'footLat', dir: [1, 0, 0] }], frame: 'foot', view: [-0.6, 0.4, 1] }),
+    '单腿站立平衡': ISO(STAND1, { c: '赤脚单腿站立', i: '保持 30 秒，再闭眼尝试：明显摇晃 → 踝外侧稳定性不足', e: '放下', frame: 'lower', view: V.rf }),
+    '拉伸确认': STR({ 'an.inv': 25, 'an.df': 15 }, { posture: 'sit', c: '把脚底向内转并勾脚', frame: 'foot', view: [-0.6, 0.4, 1] }),
+  },
+  tibialis_posterior: {
+    '抗阻跖屈内翻': ISO({ 'an.df': -25, 'an.inv': 20 }, { posture: 'sit', c: '坐姿，脚尖向下并向内转', i: '他人在脚内侧缘向外给阻力，保持', force: [{ at: 'footMed', dir: [-1, 0, 0] }], frame: 'foot', view: [-0.3, 0.4, 1] }),
+    '提踵看脚跟': RAISE({ both: true, inv: 8, c: '双脚同时踮脚到最高', i: '从后面看：正常时脚跟向内转、足弓升高', view: V.back, bilateral: true }),
+    '拉伸确认': STR({ 'an.df': 18, 'an.inv': -8 }, { base: LUNGE, c: '面墙小腿拉伸，让后脚足弓略塌', frame: 'lower', view: V.right }),
+  },
+  popliteus: {
+    '抗阻小腿内旋': ISO({ 'kn.ir': 20 }, { posture: 'sit', c: '坐在床边，屈膝 90°，把脚尖向内转（小腿内旋）', i: '他人在脚内侧对抗，保持', frame: 'legs', view: V.front }),
+    '拉伸确认': STR({ 'kn.flex': -88, 'kn.ir': -15 }, { posture: 'sit', c: '膝伸直，小腿轻轻外旋（脚尖向外）', frame: 'legs', view: V.sitSide }),
+  },
+  toe_flexors: {
+    '抗阻屈趾': PULSE({ posture: 'sit', c: '把大脚趾（再换其余脚趾）向下压', i: '他人在趾腹向上顶，保持', force: [{ at: 'toes', dir: [0, 1, 0] }], frame: 'foot', view: [-0.8, 0.2, 1] }),
+    '拉伸确认': STR({ 'an.df': 20 }, { posture: 'sit', c: '把脚趾向上扳，同时勾脚', frame: 'foot', view: V.right }),
+  },
+  foot_intrinsic: {
+    '短足练习确认': PULSE({ posture: 'sit', c: '脚平放，大脚趾根部和脚跟贴地，不卷脚趾', i: '把足弓向上提起，保持 5–10 秒', frame: 'foot', view: [-0.3, 0.5, 1] }),
+    '脚趾分离（趾瑜伽）': PULSE({ posture: 'sit', c: '只抬起大脚趾、其余四趾压地', i: '再反过来：大脚趾压地、其余四趾抬起', frame: 'foot', view: [-0.3, 0.5, 1] }),
+    '拉伸确认': STR({ 'an.df': 15 }, { posture: 'sit', c: '把脚趾向上扳，拉长足底', frame: 'foot', view: V.right }),
+  },
+};
+Object.assign(A, L);
+
 // 深层肌肉：播放时把其他肌肉淡化，才看得见目标
 const DEEP = new Set(['lat_pterygoid', 'med_pterygoid', 'deep_neck_flexors', 'splenius_colli', 'deep_neck_ext', 'suboccipital', 'scalene_ant', 'scalene_mid', 'scalene_post',
-  'pec_minor', 'subclavius', 'intercostals', 'diaphragm', 'transversus_abd', 'int_oblique', 'ql', 'rhomboids', 'multifidus', 'iliocostalis', 'longissimus', 'spinalis', 'levator_scap']);
+  'pec_minor', 'subclavius', 'intercostals', 'diaphragm', 'transversus_abd', 'int_oblique', 'ql', 'rhomboids', 'multifidus', 'iliocostalis', 'longissimus', 'spinalis', 'levator_scap',
+  'supraspinatus', 'subscapularis', 'coracobrachialis', 'brachialis', 'supinator', 'pronator_teres', 'finger_flexors', 'apl_epb', 'thenar', 'gmed', 'gmin', 'piriformis', 'iliopsoas', 'pelvic_floor',
+  'adductors', 'tibialis_posterior', 'popliteus', 'toe_flexors', 'foot_intrinsic', 'teres_major', 'infraspinatus']);
 export function buildTestAnims(MUSCLES) {
   const out = {};
   for (const e of MUSCLES) {
