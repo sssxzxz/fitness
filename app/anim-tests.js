@@ -431,3 +431,4 @@ export function buildTestAnims(MUSCLES) {
   return out;
 }
 export const TEST_ANIM_DEFS = A;
+export { V, ISO, DYN, STR, PULSE, BREATH, RAISE, LUNGE, STAND1, SLR };

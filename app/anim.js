@@ -3,6 +3,7 @@
 // 播放时隐藏 / 淡化 / 点选全部照常可用。
 import * as THREE from 'three';
 import { buildTestAnims } from './anim-tests.js';
+import { buildExAnims } from './anim-exercises.js';
 const $ = s => document.querySelector(s);
 const D2R = Math.PI / 180;
 const ss = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -10,31 +11,8 @@ let C;                  // ctx：meshes, meshByName, scene, camera, loadSystem, 
 let rig = null;
 const skinned = new Set();
 
-// ───────── 训练动作动画 ─────────
-// keys: [时间 0–1, {关节.自由度: 角度}]；tested side = 右侧，左侧自动镜像
-const EX_ANIMS = {
-  curl: {
-    name: '肱二头肌弯举', dur: 3.2, allowBoth: true,
-    keys: [[0, { 'el.flex': 2 }], [0.42, { 'el.flex': 138 }], [0.52, { 'el.flex': 138 }], [1, { 'el.flex': 2 }]],
-    phases: [[0, 0.42, 'con', '向心收缩：屈肘上举，肱二头肌缩短发力'], [0.42, 0.52, 'iso', '顶峰停顿：保持收缩'], [0.52, 1, 'ecc', '离心收缩：慢慢放下，肱二头肌在拉长中控制']],
-    primary: ['Long head of biceps brachii', 'Short head of biceps brachii', 'Brachialis muscle'], secondary: ['Brachioradialis muscle'],
-    frame: 'arm', view: [-1, 0.12, 0.3],
-  },
-  hammer_curl: {
-    name: '锤式弯举', dur: 3.2, allowBoth: true,
-    keys: [[0, { 'el.flex': 2 }], [0.42, { 'el.flex': 130 }], [0.52, { 'el.flex': 130 }], [1, { 'el.flex': 2 }]],
-    phases: [[0, 0.42, 'con', '向心收缩：屈肘上举'], [0.42, 0.52, 'iso', '顶峰停顿'], [0.52, 1, 'ecc', '离心收缩：慢慢放下']],
-    primary: ['Brachialis muscle', 'Brachioradialis muscle'], secondary: ['Long head of biceps brachii', 'Short head of biceps brachii'],
-    frame: 'arm', view: [-1, 0.12, 0.3],
-  },
-  triceps_ext: {
-    name: '臂屈伸（下压）', dur: 3.0, allowBoth: true,
-    keys: [[0, { 'el.flex': 95 }], [0.4, { 'el.flex': 3 }], [0.5, { 'el.flex': 3 }], [1, { 'el.flex': 95 }]],
-    phases: [[0, 0.4, 'con', '向心收缩：伸肘下压，肱三头肌缩短发力'], [0.4, 0.5, 'iso', '底部停顿'], [0.5, 1, 'ecc', '离心收缩：慢慢回到屈肘']],
-    primary: ['Long head of triceps brachii', 'Lateral head of triceps brachii', 'Medial head of triceps brachii'], secondary: ['Anconeus muscle'],
-    frame: 'arm', view: [-1, 0.15, -0.35],
-  },
-};
+// 训练动作动画在 anim-exercises.js，确认动作动画在 anim-tests.js
+let EX_ANIMS = {};
 let TEST_ANIMS = {};
 const getAnim = id => EX_ANIMS[id] || TEST_ANIMS[id];
 export const hasAnim = id => !!getAnim(id);
@@ -365,8 +343,8 @@ function applyPose(P, sd, both) {
   const g = (k) => P[k] || 0;
   const post = rig.postures[curPosture] || rig.postures.stand;
   // 根骨：姿势 + 骨盆侧倾
-  B.root.position.copy(post.pos).add(new THREE.Vector3(0, g('root.y'), 0));
-  B.root.quaternion.copy(qa(QX, g('root.pitch'))).multiply(qa(QZ, -s * g('root.tilt'))).multiply(post.sideZ ? qa(QZ, s * post.sideZ) : post.q).multiply(qa(QZ, -s * g('pelvis.tilt')));
+  B.root.position.copy(post.pos).add(new THREE.Vector3(0, g('root.y'), g('root.z')));
+  B.root.quaternion.copy(qa(QX, g('root.pitch'))).multiply(qa(QZ, -s * (post.sideZ < 0 ? -1 : 1) * g('root.tilt'))).multiply(post.sideZ ? qa(QZ, s * post.sideZ) : post.q).multiply(qa(QZ, -s * g('pelvis.tilt')));
   // 脊柱
   const tr = ['L5', 'L3', 'T12', 'T7'];
   const THOR = [0, 0.1, 0.45, 0.45];   // thor.flex：只弯胸椎（卷腹时腰贴地）
@@ -416,7 +394,11 @@ function jointWorld(name, sd) {
 const props = {};
 function showProp(posture) {
   Object.values(props).forEach(p => p.visible = false);
-  const d = rig.postures[posture]?.prop; if (!d) return;
+  // 动画可指定 prop: 'floor'（地垫，俯卧撑 / 平板）或 false（不要道具）
+  const P0 = rig.J.root, key = cur?.prop === 'floor' ? 'floor_' + posture : posture;
+  const d = cur?.prop === false ? null : cur?.prop === 'floor' ? { size: [1.0, 0.02, 2.3], at: [P0.x, -0.01, P0.z + (posture === 'prone' ? 0.3 : -0.3)] } : rig.postures[posture]?.prop;
+  if (!d) return;
+  posture = key;
   if (!props[posture]) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(...d.size), new THREE.MeshStandardMaterial({ color: 0xc9cfd6, roughness: 0.9, transparent: true, opacity: 0.85 }));
     C.scene.add(m); props[posture] = m;
@@ -436,7 +418,7 @@ function updateArrows(x, kind) {
   const F = cur?.force || [];
   while (arrows.length < F.length) arrows.push(makeArrow());
   arrows.forEach((a, i) => {
-    const f = F[i]; a.visible = false; if (!f || !(f.ph || ['iso']).includes(kind)) return;
+    const f = F[i]; a.visible = false; if (!f || (f.t ? !(x >= f.t[0] && x <= f.t[1]) : !(f.ph || ['iso']).includes(kind))) return;
     const L = lmWorld(f.at, side()); if (!L) return;
     const dir = new THREE.Vector3(...f.dir); if (side() === 'l') dir.x *= -1;
     dir.normalize().applyQuaternion(rig.B.root.quaternion);          // dir 以身体（骨盆）为参照
@@ -458,7 +440,7 @@ function pose(x) {
   boundsDirty = true;
   const ph = cur.phases.find(p => x >= p[0] && x <= p[1]) || cur.phases[0];
   updateArrows(x, ph[2]);
-  const hint = (cur.force || []).some(f => (f.ph || ['iso']).includes(ph[2])) ? '（黑色箭头 = 阻力方向）' : '';
+  const hint = (cur.force || []).some(f => (f.t ? x >= f.t[0] && x <= f.t[1] : (f.ph || ['iso']).includes(ph[2]))) ? '（黑色箭头 = 阻力方向）' : '';
   C.setPhase(ph[2], ph[3] + hint);
   $('#apProg').value = Math.round(x * 1000);
   C.requestRender();
@@ -536,6 +518,7 @@ export function refreshBounds() {
 export function initAnim(ctx) {
   C = ctx;
   TEST_ANIMS = buildTestAnims(window.MUSCLES || []);
+  EX_ANIMS = buildExAnims(window.EXERCISES || []);
   $('#animBar').addEventListener('click', e => {
     const b = e.target.closest('[data-ap]'); if (!b) return;
     const a = b.dataset.ap;
@@ -548,5 +531,5 @@ export function initAnim(ctx) {
     }
   });
   $('#apProg').addEventListener('input', e => { setPlaying(false); t = +e.target.value / 1000; pose(t); });
-  window.__animDbg = { get rig() { return rig; }, pose: x => pose(x), get cur() { return cur; }, skinned, TEST_ANIMS: () => TEST_ANIMS };
+  window.__animDbg = { get rig() { return rig; }, pose: x => pose(x), get cur() { return cur; }, skinned, TEST_ANIMS: () => TEST_ANIMS, EX_ANIMS: () => EX_ANIMS };
 }
