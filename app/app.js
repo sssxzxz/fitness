@@ -712,10 +712,21 @@ const TREATS = ['休息', '冷敷', '热敷', '放松按压', '拉伸', '强化�
 const EFFECTS = { better2: '明显好转', better: '有些好转', same: '没变化', worse: '加重' };
 const FEELS = ['酸痛', '胀', '紧绷', '刺痛', '牵拉痛', '烧灼', '麻木', '无力', '僵硬', '抽筋'];
 let LOGS = [], serverMode = false;
+let siteMode = 'file';   // file：直接打开文件；local：本地服务器；cloud：线上已登录；guest：线上未登录
 async function loadLogs() {
-  try { const r = await fetch('api/logs'); if (!r.ok) throw 0; LOGS = await r.json(); serverMode = true; }
-  catch { LOGS = JSON.parse(localStorage.getItem('bodylogs') || '[]'); serverMode = false; }
-  $('#storeHint').textContent = serverMode ? '记录保存在电脑上的 userdata/logs.json，电脑和手机共用。' : '未连接本地服务器：记录暂存于本浏览器。用 start 脚本启动可在电脑和手机间共享。';
+  let online = false;
+  try { const s = await fetch('api/session'); if (s.ok) online = !!(await s.json()).online; } catch {}
+  try { const r = await fetch('api/logs'); if (!r.ok) throw 0; LOGS = await r.json(); serverMode = true; siteMode = online ? 'cloud' : 'local'; }
+  catch { LOGS = JSON.parse(localStorage.getItem('bodylogs') || '[]'); serverMode = false; siteMode = online ? 'guest' : 'file'; }
+  const hint = {
+    local: '记录保存在电脑上的 userdata/logs.json，电脑和手机共用。',
+    cloud: '已登录：记录保存在云端，电脑和手机共用。 <a href="api/logout">退出登录</a>',
+    guest: '访客模式：记录只保存在你自己的浏览器里，别人看不到。 <a href="login?next=%2F">站长登录</a>',
+    file: '未连接本地服务器：记录暂存于本浏览器。用 start 脚本启动可在电脑和手机间共享。',
+  }[siteMode];
+  $('#storeHint').innerHTML = hint;
+  const acct = $('#acct');
+  if (acct) acct.innerHTML = siteMode === 'cloud' ? '<a href="api/logout" title="退出登录">退出</a>' : siteMode === 'guest' ? '<a href="login?next=%2F" title="站长登录">登录</a>' : '';
 }
 async function saveLog(log) {
   const i = LOGS.findIndex(l => l.id === log.id); if (i >= 0) LOGS[i] = log; else LOGS.push(log);

@@ -2,7 +2,8 @@
 // 静态页面与模型由 Workers 静态资源直接提供；这里只处理 /api/* 与 /media/*。
 // 数据：D1（记录、训练、自定义说明），按登录邮箱分开保存。
 // 媒体：绑定了 R2（BUCKET）就用 R2；否则用 KV（MEDIA），单个文件上限 25MB。
-// 身份：整个网站都要先用密码登录（APP_PASSWORD）。没设置密码时，除登录页外一律拒绝。
+// 访问：页面和 3D 模型公开；个人数据接口（/api/*、/media/*）要先用密码登录（APP_PASSWORD）。
+// 没登录的访客照常使用，记录只存在他自己的浏览器里。没设置密码时，所有人都是访客。
 
 const COLL = new Set(['logs', 'workouts']);
 const MEDIA_EXT = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
@@ -69,9 +70,9 @@ input{width:100%;font:inherit;color:var(--txt);background:var(--bg);border:1px s
 input:focus{outline:2px solid var(--acc);border-color:transparent}
 button{width:100%;font:inherit;font-weight:600;color:#04121f;background:var(--acc);border:0;border-radius:8px;padding:10px;cursor:pointer}button:disabled{opacity:.5}
 #err{color:var(--red);font-size:13px;min-height:1.4em;margin-top:10px}</style></head><body>
-<form id="f"><h1>身体观察</h1><p>${ready ? '请输入密码登录，30 天内不用再输。' : '还没有设置登录密码：请在 Cloudflare 控制台给 Worker 添加加密变量 APP_PASSWORD。'}</p>
+<form id="f"><h1>身体观察</h1><p>${ready ? '站长登录后，记录会保存到云端，电脑和手机共用。30 天内不用再输密码。' : '还没有设置登录密码：请在 Cloudflare 控制台给 Worker 添加加密变量 APP_PASSWORD。'}</p>
 <input id="pw" type="password" autocomplete="current-password" placeholder="密码" ${ready ? 'autofocus' : 'disabled'} required>
-<button ${ready ? '' : 'disabled'}>登录</button><div id="err"></div></form>
+<button ${ready ? '' : 'disabled'}>登录</button><div id="err"></div><p style="margin:14px 0 0"><a href="/" style="color:var(--acc)">不登录，直接浏览 →</a></p></form>
 <script>const next=${JSON.stringify(next)};document.getElementById('f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button'),err=document.getElementById('err');b.disabled=true;err.textContent='';
 try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});
 if(r.ok){location.replace(next);return}err.textContent=(await r.json().catch(()=>({}))).error||'登录失败'}catch{err.textContent='网络错误，请重试'}b.disabled=false};</script></body></html>`,
@@ -214,16 +215,18 @@ export default {
       if (p === '/api/logout') return new Response(null, { status: 302, headers: { Location: '/login', 'Set-Cookie': setCookie('', 0) } });
       const owner = await sessionOwner(req, env);
       if (p === '/login') return owner ? Response.redirect(url.origin + '/', 302) : loginPage(env, safeNext(url.searchParams.get('next')));
-      if (!owner) {
-        if (p.startsWith('/api/') || p.startsWith('/media/')) return json({ error: '未登录' }, 401);
-        const next = p + url.search;
-        return new Response(null, { status: 302, headers: { Location: '/login?next=' + encodeURIComponent(next.startsWith('/') ? next : '/'), 'Cache-Control': 'no-store' } });
+      if (p === '/api/session') return json({ online: true, loggedIn: !!owner });
+      // 个人数据（记录、训练、自定义说明、上传的视频图片）必须登录；其余页面和模型公开
+      if (p.startsWith('/api/') || p.startsWith('/media/')) {
+        if (!owner) return json({ error: '未登录', guest: true }, 401);
+        return await api(req, env, url, owner);
       }
-      if (p.startsWith('/api/') || p.startsWith('/media/')) return await api(req, env, url, owner);
+      if (p === '/import.html' || p === '/import') {
+        if (!owner) return new Response(null, { status: 302, headers: { Location: '/login?next=%2Fimport.html', 'Cache-Control': 'no-store' } });
+      }
       const res = await env.ASSETS.fetch(req);
       const out = new Response(res.body, res);
-      out.headers.set('X-Robots-Tag', 'noindex');
-      if (!/^\/(models|vendor)\//.test(p)) out.headers.set('Cache-Control', 'private, no-cache');
+      if (!/^\/(models|vendor)\//.test(p)) out.headers.set('Cache-Control', 'no-cache');
       return out;
     } catch (e) { return json({ error: e.message || String(e) }, e.status || 500); }
   },

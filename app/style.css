@@ -247,3 +247,5 @@ p.desc{font-size:14px;line-height:1.7;margin:4px 0}
 #secPop .hint{font-size:11px;margin:0}
 #vtools button.on[data-act=section]{background:#ff8f00;color:#fff}
 @media (max-width:820px){#secPop{left:50px;top:100px;width:220px}}
+
+.brand{position:relative}#acct{position:absolute;right:14px;top:14px;font-size:12px}#acct a,#storeHint a{color:var(--acc)}
