@@ -2,7 +2,7 @@
 // 静态页面与模型由 Workers 静态资源直接提供；这里只处理 /api/* 与 /media/*。
 // 数据：D1（记录、训练、自定义说明），按登录邮箱分开保存。
 // 媒体：绑定了 R2（BUCKET）就用 R2；否则用 KV（MEDIA），单个文件上限 25MB。
-// 身份：只认 Cloudflare Access 签发的 JWT（ACCESS_TEAM_DOMAIN + ACCESS_AUD）。没配置时数据接口一律拒绝。
+// 身份：整个网站都要先用密码登录（APP_PASSWORD）。没设置密码时，除登录页外一律拒绝。
 
 const COLL = new Set(['logs', 'workouts']);
 const MEDIA_EXT = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
@@ -12,42 +12,72 @@ const R2_MAX = 95 * 1024 * 1024; // 免费版单次请求体上限约 100MB
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-// ---------- Cloudflare Access JWT ----------
-const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
-let certCache = { at: 0, keys: [] };
-async function accessKeys(team) {
-  if (Date.now() - certCache.at < 3600e3 && certCache.keys.length) return certCache.keys;
-  const r = await fetch(`https://${team}/cdn-cgi/access/certs`);
-  const { keys } = await r.json();
-  certCache = { at: Date.now(), keys };
-  return keys;
+// ---------- 密码登录 ----------
+// 密码保存在 Cloudflare 的加密变量 APP_PASSWORD 里（在控制台设置，不进代码库）。
+// 登录后发一个 30 天有效的签名 Cookie；改密码后旧的登录全部失效。
+const COOKIE = '__Host-bo_session', SESSION_DAYS = 30, OWNER = 'me';
+const enc = new TextEncoder();
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const sameBytes = (a, b) => { a = new Uint8Array(a); b = new Uint8Array(b); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; };
+async function hmacKey(env) {
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode('body-observer-session:' + env.APP_PASSWORD));
+  return crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
-function tokenOf(req) {
-  const h = req.headers.get('Cf-Access-Jwt-Assertion');
-  if (h) return h;
-  const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(req.headers.get('Cookie') || '');
-  return m && m[1];
+async function sign(env, msg) { return b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(msg))); }
+async function makeSession(env) {
+  const exp = Date.now() + SESSION_DAYS * 86400e3, body = `${OWNER}.${exp}`;
+  return `${body}.${await sign(env, body)}`;
 }
-async function whoami(req, env) {
-  if (env.INSECURE_DEV_NO_AUTH === '1') return 'dev@local';
-  const team = (env.ACCESS_TEAM_DOMAIN || '').replace(/^https?:\/\//, '').replace(/\/$/, ''), aud = env.ACCESS_AUD;
-  if (!team || !aud) throw new HttpErr(503, '登录保护（Cloudflare Access）尚未配置，数据接口已关闭');
-  const tok = tokenOf(req);
-  if (!tok) throw new HttpErr(401, '未登录');
-  const [h, p, s] = tok.split('.');
-  if (!s) throw new HttpErr(401, '登录凭证无效');
-  const head = JSON.parse(new TextDecoder().decode(b64u(h)));
-  const body = JSON.parse(new TextDecoder().decode(b64u(p)));
-  let jwk = (await accessKeys(team)).find(k => k.kid === head.kid);
-  if (!jwk) { certCache.at = 0; jwk = (await accessKeys(team)).find(k => k.kid === head.kid); }
-  if (!jwk) throw new HttpErr(401, '登录凭证无效');
-  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(s), new TextEncoder().encode(h + '.' + p));
-  const auds = [].concat(body.aud || []);
-  if (!ok || !auds.includes(aud) || body.iss !== `https://${team}` || !(body.exp * 1000 > Date.now()) || !body.email)
-    throw new HttpErr(401, '登录凭证无效或已过期');
-  return String(body.email).toLowerCase();
+function cookieOf(req, name) {
+  const m = new RegExp('(?:^|;\\s*)' + name.replace(/[$]/g, '\\$&') + '=([^;]+)').exec(req.headers.get('Cookie') || '');
+  return m && decodeURIComponent(m[1]);
 }
+async function sessionOwner(req, env) {
+  if (env.INSECURE_DEV_NO_AUTH === '1') return OWNER;
+  if (!env.APP_PASSWORD) return null;
+  const v = cookieOf(req, COOKIE); if (!v) return null;
+  const [who, exp, sig] = v.split('.');
+  if (!who || !(+exp > Date.now()) || !sig) return null;
+  return sameBytes(enc.encode(sig), enc.encode(await sign(env, `${who}.${exp}`))) ? who : null;
+}
+const setCookie = (val, maxAge) => `${COOKIE}=${val}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+
+async function login(req, env) {
+  if (!env.APP_PASSWORD) return json({ error: '还没有设置登录密码（APP_PASSWORD）' }, 503);
+  const ip = req.headers.get('CF-Connecting-IP') || 'x', rk = `login-fail:${ip}`;
+  const fails = env.MEDIA ? +(await env.MEDIA.get(rk) || 0) : 0;
+  if (fails >= 10) return json({ error: '尝试次数太多，请 15 分钟后再试' }, 429);
+  let pw = '';
+  try { pw = String((await readJson(req, 4096)).password || ''); } catch {}
+  const [a, b] = await Promise.all([pw, env.APP_PASSWORD].map(x => crypto.subtle.digest('SHA-256', enc.encode(x))));
+  if (!sameBytes(a, b)) {
+    if (env.MEDIA) await env.MEDIA.put(rk, String(fails + 1), { expirationTtl: 900 });
+    return json({ error: '密码不对' }, 401);
+  }
+  return new Response('{}', { headers: { 'Content-Type': 'application/json', 'Set-Cookie': setCookie(await makeSession(env), SESSION_DAYS * 86400) } });
+}
+
+function loginPage(env, next) {
+  const ready = !!env.APP_PASSWORD;
+  return new Response(`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>登录 · 身体观察</title><link rel="icon" href="data:,">
+<style>:root{--bg:#14171c;--panel:#1c2027;--line:#323a46;--txt:#e6e9ee;--mut:#9aa4b2;--acc:#4fb3ff;--red:#ef5350}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
+form{width:min(340px,90vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:28px 24px}
+h1{font-size:20px;margin:0 0 4px}p{margin:0 0 18px;color:var(--mut);font-size:13px}
+input{width:100%;font:inherit;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+input:focus{outline:2px solid var(--acc);border-color:transparent}
+button{width:100%;font:inherit;font-weight:600;color:#04121f;background:var(--acc);border:0;border-radius:8px;padding:10px;cursor:pointer}button:disabled{opacity:.5}
+#err{color:var(--red);font-size:13px;min-height:1.4em;margin-top:10px}</style></head><body>
+<form id="f"><h1>身体观察</h1><p>${ready ? '请输入密码登录，30 天内不用再输。' : '还没有设置登录密码：请在 Cloudflare 控制台给 Worker 添加加密变量 APP_PASSWORD。'}</p>
+<input id="pw" type="password" autocomplete="current-password" placeholder="密码" ${ready ? 'autofocus' : 'disabled'} required>
+<button ${ready ? '' : 'disabled'}>登录</button><div id="err"></div></form>
+<script>const next=${JSON.stringify(next)};document.getElementById('f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button'),err=document.getElementById('err');b.disabled=true;err.textContent='';
+try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});
+if(r.ok){location.replace(next);return}err.textContent=(await r.json().catch(()=>({}))).error||'登录失败'}catch{err.textContent='网络错误，请重试'}b.disabled=false};</script></body></html>`,
+    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' } });
+}
+const safeNext = n => (typeof n === 'string' && /^\/(?![\/\\])/.test(n)) ? n : '/';
 class HttpErr extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 // ---------- D1 ----------
@@ -133,12 +163,11 @@ async function deleteMedia(env, owner, name) {
 }
 
 // ---------- 路由 ----------
-async function api(req, env, url) {
+async function api(req, env, url, owner) {
   const p = decodeURIComponent(url.pathname), seg = p.split('/'), m = req.method;
-  const owner = await whoami(req, env);
 
   if (p.startsWith('/media/') && (m === 'GET' || m === 'HEAD')) return serveMedia(req, env, owner, p.slice(7));
-  if (p === '/api/whoami') return json({ email: owner });
+  if (p === '/api/whoami') return json({ user: owner });
 
   if (seg[1] === 'api' && COLL.has(seg[2])) {
     const D = await db(env), coll = seg[2];
@@ -179,11 +208,23 @@ async function api(req, env, url) {
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url);
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/media/')) {
-      try { return await api(req, env, url); }
-      catch (e) { return json({ error: e.message || String(e) }, e.status || 500); }
-    }
-    return env.ASSETS.fetch(req);
+    const url = new URL(req.url), p = url.pathname;
+    try {
+      if (p === '/api/login' && req.method === 'POST') return await login(req, env);
+      if (p === '/api/logout') return new Response(null, { status: 302, headers: { Location: '/login', 'Set-Cookie': setCookie('', 0) } });
+      const owner = await sessionOwner(req, env);
+      if (p === '/login') return owner ? Response.redirect(url.origin + '/', 302) : loginPage(env, safeNext(url.searchParams.get('next')));
+      if (!owner) {
+        if (p.startsWith('/api/') || p.startsWith('/media/')) return json({ error: '未登录' }, 401);
+        const next = p + url.search;
+        return new Response(null, { status: 302, headers: { Location: '/login?next=' + encodeURIComponent(next.startsWith('/') ? next : '/'), 'Cache-Control': 'no-store' } });
+      }
+      if (p.startsWith('/api/') || p.startsWith('/media/')) return await api(req, env, url, owner);
+      const res = await env.ASSETS.fetch(req);
+      const out = new Response(res.body, res);
+      out.headers.set('X-Robots-Tag', 'noindex');
+      if (!/^\/(models|vendor)\//.test(p)) out.headers.set('Cache-Control', 'private, no-cache');
+      return out;
+    } catch (e) { return json({ error: e.message || String(e) }, e.status || 500); }
   },
 };

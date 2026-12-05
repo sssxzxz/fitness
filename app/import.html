@@ -44,7 +44,7 @@ const say = (t, c) => { const d = document.createElement('div'); if (c) d.classN
 let plan = null;
 
 fetch('api/whoami').then(r => r.json().then(j => [r.ok, j])).then(([ok, j]) => {
-  $('#who').textContent = ok ? `数据会导入到：${j.email}` : `无法连接数据接口：${j.error || '未知错误'}`;
+  $('#who').textContent = ok ? '已登录，可以导入' : `无法连接数据接口：${j.error || '未知错误'}`;
   $('#who').className = ok ? 'ok' : 'err';
 }).catch(() => { $('#who').textContent = '无法连接数据接口'; $('#who').className = 'err'; });
 

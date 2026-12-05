@@ -7,14 +7,14 @@
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
 
-  // 页面、脚本、模型都在 app/ 里；只有 /api/* 和 /media/* 交给 Worker 处理
+  // 页面、脚本、模型都在 app/ 里；所有请求先经过 Worker 检查登录，再取文件
   "assets": {
     "directory": "./app",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/media/*"]
+    "run_worker_first": true
   },
 
-  // 只开放自己的域名（受 Cloudflare Access 保护），关掉 workers.dev 和预览网址，避免绕过登录
+  // 只开放自己的域名，关掉 workers.dev 和预览网址
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "sunzixian.top", "custom_domain": true }],
@@ -24,11 +24,8 @@
   // 以后想放更大的视频：在 Cloudflare 开通 R2 后取消下面这行注释（R2 免费 10GB，但开通要绑定付款方式）
   // "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "body-observer-media" }],
 
-  // Access 登录保护的两个参数（不是密码，可以公开）；没填时数据接口会拒绝访问
-  "vars": {
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
-  },
+  // 登录密码不写在这里：在 Cloudflare 控制台 → Workers → body-observer → 设置 → 变量和机密，添加「机密」APP_PASSWORD
+  "keep_vars": true,
 
   "observability": { "enabled": true }
 }
