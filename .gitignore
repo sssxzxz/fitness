@@ -5,3 +5,8 @@ userdata/
 __pycache__/
 .DS_Store
 Thumbs.db
+
+# Cloudflare 本地开发产生的文件
+node_modules/
+.wrangler/
+.dev.vars

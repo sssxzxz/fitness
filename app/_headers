@@ -1,0 +1,5 @@
+# Cloudflare 静态资源的缓存设置（本地服务器会忽略这个文件）
+/models/*
+  Cache-Control: public, max-age=604800
+/vendor/*
+  Cache-Control: public, max-age=604800

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>导入本地数据 · 身体观察系统</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#14171c;--panel:#1c2027;--line:#323a46;--txt:#e6e9ee;--mut:#9aa4b2;--acc:#4fb3ff;--warn:#ffb74d;--red:#ef5350;--ok:#66bb6a}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.7 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
+main{max-width:640px;margin:40px auto;padding:0 20px}
+h1{font-size:22px;margin:0 0 6px}
+p,li{color:var(--mut)}
+code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--txt)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:18px 0}
+label.btn,button{display:inline-block;background:var(--acc);color:#04121f;border:0;border-radius:8px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+input[type=file]{display:none}
+#log{white-space:pre-wrap;font-size:13px;color:var(--txt);max-height:320px;overflow:auto}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.err{color:var(--red)}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<h1>导入本地数据</h1>
+<p>把电脑上旧版（本地服务器）的记录、训练、自定义说明和上传的视频图片，一次性搬到当前登录的账号里。</p>
+<div class="box">
+  <p id="who">正在检查登录状态…</p>
+  <ol>
+    <li>点下面的按钮，选择旧版程序文件夹里的 <code>userdata</code> 文件夹。</li>
+    <li>确认列出的数量没问题后，点「开始导入」。</li>
+  </ol>
+  <label class="btn" for="pick">选择 userdata 文件夹</label>
+  <input id="pick" type="file" webkitdirectory directory multiple>
+  <button id="go" disabled>开始导入</button>
+</div>
+<div class="box"><div id="log">还没有选择文件夹。</div></div>
+<p>同一条记录重复导入只会覆盖，不会重复。导完后 <a href="./">回到主页</a>。</p>
+</main>
+<script>
+const $ = s => document.querySelector(s), logEl = $('#log');
+const say = (t, c) => { const d = document.createElement('div'); if (c) d.className = c; d.textContent = t; logEl.append(d); logEl.scrollTop = 1e9; };
+let plan = null;
+
+fetch('api/whoami').then(r => r.json().then(j => [r.ok, j])).then(([ok, j]) => {
+  $('#who').textContent = ok ? `数据会导入到：${j.email}` : `无法连接数据接口：${j.error || '未知错误'}`;
+  $('#who').className = ok ? 'ok' : 'err';
+}).catch(() => { $('#who').textContent = '无法连接数据接口'; $('#who').className = 'err'; });
+
+const readJson = async f => { try { return f ? JSON.parse(await f.text()) : null; } catch { return null; } };
+
+$('#pick').addEventListener('change', async e => {
+  const files = [...e.target.files];
+  const by = n => files.find(f => f.webkitRelativePath.split('/').slice(1).join('/') === n);
+  const media = files.filter(f => { const p = f.webkitRelativePath.split('/'); return p[1] === 'media' && p.length === 3 && !/\.(part|tmp)$/.test(f.name); });
+  plan = { logs: await readJson(by('logs.json')) || [], workouts: await readJson(by('workouts.json')) || [], custom: await readJson(by('custom.json')) || {}, media };
+  logEl.textContent = '';
+  say(`不适记录 ${plan.logs.length} 条，训练记录 ${plan.workouts.length} 条，自定义说明 ${Object.keys(plan.custom).length} 项，视频图片 ${media.length} 个。`);
+  const big = media.filter(f => f.size > 25 * 1048576);
+  if (big.length) say(`其中 ${big.length} 个文件超过 25MB，线上版放不下，会跳过：${big.map(f => f.name).join('、')}`, 'warn');
+  $('#go').disabled = !(plan.logs.length || plan.workouts.length || Object.keys(plan.custom).length || media.length);
+});
+
+async function post(url, body, isJson = true) {
+  const r = await fetch(url, { method: 'POST', headers: isJson ? { 'Content-Type': 'application/json' } : {}, body: isJson ? JSON.stringify(body) : body });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+}
+
+$('#go').addEventListener('click', async () => {
+  $('#go').disabled = true; let fail = 0;
+  for (const coll of ['logs', 'workouts']) {
+    for (const it of plan[coll]) { try { await post('api/' + coll, it); } catch (e) { fail++; say(`${coll} ${it.id} 失败：${e.message}`, 'err'); } }
+    say(`${coll === 'logs' ? '不适记录' : '训练记录'}：完成`, 'ok');
+  }
+  for (const [key, value] of Object.entries(plan.custom)) { try { await post('api/custom', { key, value }); } catch (e) { fail++; say(`说明 ${key} 失败：${e.message}`, 'err'); } }
+  say('自定义说明：完成', 'ok');
+  let i = 0;
+  for (const f of plan.media) {
+    i++;
+    if (f.size > 25 * 1048576) continue;
+    try { await post('api/upload?keep=1&name=' + encodeURIComponent(f.name), f, false); say(`(${i}/${plan.media.length}) ${f.name}`); }
+    catch (e) { fail++; say(`${f.name} 失败：${e.message}`, 'err'); }
+  }
+  say(fail ? `导入结束，有 ${fail} 项失败，可以再点一次重试。` : '全部导入完成。', fail ? 'warn' : 'ok');
+  $('#go').disabled = false;
+});
+</script>
+</body>
+</html>
