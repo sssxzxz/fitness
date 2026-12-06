@@ -119,7 +119,9 @@ if (uDetail > 0.5 && gDetail > 0.0) {
 }
 
 // 淡化（幽灵）材质：与 Innerbody 一样的白灰半透明
-export const GHOST = new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.5, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+// 性能：用 Lambert（比 PBR + 环境反射便宜得多），并且只画一遍（three.js 默认会把双面半透明材质分正反两遍画，绘制次数翻倍）
+export const GHOST = new THREE.MeshLambertMaterial({ color: 0xdfe4ea, emissive: 0x6d747c, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+GHOST.forceSinglePass = true;
 
 // 光照：环境反射 + 主光 + 补光 + 轮廓光
 export async function setupLighting(renderer, scene, camera, RoomEnvironment) {
@@ -204,7 +206,8 @@ export class OutlinePass {
       saved.push([m, m.material]); m.material = this.idMat(m, i);
     });
     const bg = scene.background, tm = r.toneMapping; scene.background = null; r.toneMapping = THREE.NoToneMapping;
-    const others = []; scene.traverse(o => { if (o.isMesh && o.visible && !this.idMats.has(o) && !o.isSkinnedMesh && !saved.find(s => s[0] === o)) { o.visible = false; others.push(o); } });
+    const own = new Set(meshes), others = [];   // 用 Set 判断，避免每帧上百万次查找
+    scene.traverse(o => { if (o.isMesh && o.visible && !own.has(o) && !o.isSkinnedMesh) { o.visible = false; others.push(o); } });
     r.setRenderTarget(this.target); r.setClearColor(0x000000, 1); r.clear(); r.render(scene, camera); r.setRenderTarget(null);
     others.forEach(o => o.visible = true);
     scene.background = bg; r.toneMapping = tm;

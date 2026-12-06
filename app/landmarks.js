@@ -126,7 +126,7 @@ function placeLabels() {
     }
     if (!ok) { el.style.display = 'none'; continue; }
     placed.push({ x: q.x + 9, y, w });
-    el.style.left = q.x + 'px'; el.style.top = y + 'px';
+    el.style.transform = `translate(${(q.x + 9).toFixed(1)}px, ${y.toFixed(1)}px) translateY(-50%)`;   // 用 transform 移动，不触发页面重排
   }
 }
 export async function toggleLandmarks(on = !lmOn) {

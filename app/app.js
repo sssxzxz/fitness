@@ -83,9 +83,13 @@ composer.addPass(new OutputPass());
 
 const HL = new THREE.Color(0x14b8d4), SEC = new THREE.Color(0xff8a00), BLACK = new THREE.Color(0);
 const PHASE_COLOR = { con: 0x1e7bff, iso: 0xb026d9, ecc: 0x1fbf5a, str: 0xffc800, rel: 0x14b8d4 };
-function setPhase(kind, text) {
+let lastPhase = null;
+function setPhase(kind, text) {   // 动画每帧都会调用：只有阶段变了才重新上色，避免每帧遍历全部结构
+  const el = document.getElementById('apPhase');
+  if (el && el.textContent !== (text || '')) { el.textContent = text || ''; el.dataset.k = kind || ''; }
+  if (lastPhase === (kind || '')) return;
+  lastPhase = kind || '';
   HL.set(kind ? PHASE_COLOR[kind] : 0x14b8d4);
-  const el = document.getElementById('apPhase'); if (el) { el.textContent = text || ''; el.dataset.k = kind || ''; }
   applyStyles();
 }
 let bodyBox = new THREE.Box3(new THREE.Vector3(-0.3, 0, -0.15), new THREE.Vector3(0.3, 1.75, 0.15));
@@ -97,23 +101,37 @@ function resize() {
   renderer.setSize(r.width, r.height, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(r.width, r.height);
   outline.setSize(Math.round(r.width * renderer.getPixelRatio()), Math.round(r.height * renderer.getPixelRatio())); outline.mat.uniforms.uWidth.value = Math.max(1, renderer.getPixelRatio() * 0.8);
   camera.aspect = r.width / r.height;
-  const info = document.getElementById('info');
-  const sheet = innerWidth <= 820 && info && !info.classList.contains('hidden') ? info.offsetHeight : 0;
+  const sheet = sheetHeight();
+  canvas.parentElement.style.setProperty('--sheet', sheet + 'px');
   if (sheet) camera.setViewOffset(r.width, r.height, 0, sheet / 2, r.width, r.height); else camera.clearViewOffset();
   camera.updateProjectionMatrix(); PIX.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, r.height); requestRender();
 }
 new ResizeObserver(resize).observe(canvas.parentElement);
+new ResizeObserver(resize).observe(document.getElementById('info'));   // 手机上详情面板升起 / 收起时，模型和标签让出位置
 const outline = new OutlinePass(renderer);
 const afterRender = [];
-(function loop() {
+// 动态分辨率：转动 / 缩放 / 播放动画时如果掉帧，临时降低渲染分辨率；停下后马上恢复清晰度
+const BASE_PR = Math.min(devicePixelRatio, 2), LOW_PR = Math.max(0.65, BASE_PR * 0.5);
+let lowRes = false, lastFrame = 0, slow = 0, idleFrames = 99;
+function setPR(pr) { if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); resize(); } }
+function restoreRes() { slow = 0; if (lowRes) { lowRes = false; setPR(BASE_PR); } }
+(function loop(now) {
   requestAnimationFrame(loop);
   if (controls.update() || needRender) {
+    const dt = now - lastFrame; lastFrame = now;
+    if (idleFrames < 12) {   // 中间没有停顿：说明正在转动 / 缩放 / 播放，dt 就是实际帧间隔
+      slow = dt > 34 ? slow + 1 : Math.max(0, slow - 1);
+      if (!lowRes && slow >= 3 && BASE_PR > LOW_PR) { lowRes = true; setPR(LOW_PR); }
+    }
     renderNow();
     needRender = false; afterRender.forEach(f => f());
+    idleFrames = 0;
+  } else {   // 没有要画的：连续空闲约 0.2 秒（不靠计时器，GPU 慢时计时器会在两帧之间误触发）就恢复清晰度
+    if (++idleFrames === 12) restoreRes();
   }
-})();
+})(0);
 function renderNow() {
-  if (PREF.ao) composer.render(); else renderer.render(scene, camera);
+  if (PREF.ao && !lowRes) composer.render(); else renderer.render(scene, camera);   // 掉帧时先跳过环境光遮蔽
   if (PREF.outline) outline.render(scene, camera, meshes, m => m.material !== GHOST);
 }
 
@@ -423,19 +441,43 @@ function updateLabel() {
     <div class="lb-menu hidden"><button data-l="fade">淡化此结构</button><button data-l="fadeothers">淡化其他全部</button></div>`;
   label.classList.remove('hidden'); positionLabel();
 }
+// 被其他浮动面板占住的区域（相对舞台坐标）；标签会尽量避开它们和手机上的底部详情面板
+const BLOCKERS = ['vtools', 'nav', 'toolbar', 'menuBtn', 'animBar', 'layerPop', 'secPop'];
+function blockedRects(r) {
+  const out = [];
+  for (const id of BLOCKERS) {
+    const el = document.getElementById(id); if (!el || el.offsetParent === null) continue;
+    const b = el.getBoundingClientRect(); if (!b.width || !b.height) continue;
+    out.push([b.left - r.left - 6, b.top - r.top - 6, b.right - r.left + 6, b.bottom - r.top + 6]);
+  }
+  return out;
+}
+function sheetHeight() {
+  const info = document.getElementById('info');
+  return innerWidth <= 820 && info && !info.classList.contains('hidden') ? info.offsetHeight : 0;
+}
 function positionLabel() {
   if (label.classList.contains('hidden') || !primary) return;
   let p = anchor;
   if (!p) { const b = new THREE.Box3(); labelTargets().forEach(m => b.expandByObject(m)); p = b.getCenter(new THREE.Vector3()); }
   const v = p.clone().project(camera), r = canvas.getBoundingClientRect();
   if (v.z > 1) { label.style.visibility = 'hidden'; return; }
-  let x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
-  $('#labelDot').style.left = x + 'px'; $('#labelDot').style.top = y + 'px'; $('#labelDot').style.display = 'block';
-  const w = label.offsetWidth, h = label.offsetHeight;
-  let lx = x + 18, ly = y - h / 2;
-  if (lx + w > r.width - 8) lx = x - w - 18;
-  lx = Math.max(8, lx); ly = Math.max(8, Math.min(r.height - h - 8, ly));
-  label.style.left = lx + 'px'; label.style.top = ly + 'px'; label.style.visibility = 'visible';
+  // 先读完所有尺寸，再统一写样式，避免反复触发页面重排
+  const x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
+  const w = label.offsetWidth, h = label.offsetHeight, bottom = r.height - sheetHeight(), rects = blockedRects(r);
+  const clampX = lx => Math.max(8, Math.min(r.width - w - 8, lx)), clampY = ly => Math.max(8, Math.min(bottom - h - 8, ly));
+  const cands = [[x + 18, y - h / 2], [x - w - 18, y - h / 2], [x - w / 2, y + 18], [x - w / 2, y - h - 18], [x + 18, y + 18], [x - w - 18, y - h - 18]];
+  let best = null;
+  for (const [cx, cy] of cands) {
+    const lx = clampX(cx), ly = clampY(cy);
+    let cost = Math.hypot(lx - cx, ly - cy) * 0.5;                           // 被挤开得越多越不好
+    for (const [a, b, c, d] of rects) cost += Math.max(0, Math.min(lx + w, c) - Math.max(lx, a)) * Math.max(0, Math.min(ly + h, d) - Math.max(ly, b));
+    if (lx < x && x < lx + w && ly < y && y < ly + h) cost += w * h;            // 盖住了标记点本身
+    if (!best || cost < best[2]) best = [lx, ly, cost];
+  }
+  const dot = $('#labelDot');
+  dot.style.left = x + 'px'; dot.style.top = y + 'px'; dot.style.display = y < bottom ? 'block' : 'none';
+  label.style.left = best[0] + 'px'; label.style.top = best[1] + 'px'; label.style.visibility = 'visible';
 }
 afterRender.push(positionLabel);
 const _hideDot = new MutationObserver(() => { if (label.classList.contains('hidden')) $('#labelDot').style.display = 'none'; });
@@ -839,7 +881,7 @@ $('#tabs').onclick = e => {
 $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
 function closeSideMobile() { if (innerWidth <= 820) $('#side').classList.remove('open'); }
 
-window.__dbg = { PREF, requestRender, composer, gtao, meshes, THREE, camera, controls, renderer, scene, sysState, loadSystem, commit, undo, redo, resetAll, setLayerLevel, get selected() { return selected; }, pick: (x, y) => pick({ clientX: x, clientY: y })?.userData.name, selectStructure: (s, b) => selectStructure(s, b), ready: () => !pending && sysState.muscular?.loaded && sysState.skeletal?.loaded };
+window.__dbg = { PREF, requestRender, renderNow, outline, get lowRes() { return lowRes; }, get perf() { return { slow, idleFrames, pr: renderer.getPixelRatio() }; }, composer, gtao, meshes, THREE, camera, controls, renderer, scene, sysState, loadSystem, commit, undo, redo, resetAll, setLayerLevel, get selected() { return selected; }, pick: (x, y) => pick({ clientX: x, clientY: y })?.userData.name, selectStructure: (s, b) => selectStructure(s, b), ready: () => !pending && sysState.muscular?.loaded && sysState.skeletal?.loaded };
 // ───────── boot ─────────
 (async function boot() {
   [INDEX, DEFS, LAYERS] = await Promise.all(['index', 'definitions', 'layers'].map(n => fetch(`data/${n}.json`).then(r => r.json()).catch(() => ({}))));
