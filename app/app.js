@@ -14,6 +14,7 @@ import { initExtras } from './extras.js';
 import { initLandmarks, toggleLandmarks, toggleAttachments, clearAttachments, attachmentsOn, boneWords } from './landmarks.js';
 import { initSection, setSection, sectionPlane } from './section.js';
 import { initAnim, play as playAnim, stop as stopAnim, hasAnim, refreshBounds } from './anim.js';
+import { initMobile, mobileLayout, landscapeLayout } from './mobile.js';
 
 const $ = s => document.querySelector(s);
 const MUSCLES = window.MUSCLES, ZH = { ...window.ZH_TERMS, ...(window.ZH_NAMES || {}), ...(window.ZH_NAMES2 || {}) };
@@ -30,7 +31,7 @@ const SYSTEMS = [
 const SYS = Object.fromEntries(SYSTEMS.map(s => [s.key, s]));
 const REGION_COLOR = { '头部': '#ce93d8', '面部': '#f48fb1', '眼部': '#90caf9', '颈部': '#4fb3ff', '胸部': '#ffb74d', '腹部': '#81c784', '背部': '#ef9a9a',
   '肩部': '#ffd54f', '上臂': '#ff8a65', '前臂与手': '#f06292', '髋部与骨盆': '#4db6ac', '大腿': '#9575cd', '小腿与足': '#7986cb' };
-const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth <= 820;
+const isMobile = matchMedia('(pointer:coarse)').matches || matchMedia('(max-width:820px), (max-height:500px) and (orientation:landscape)').matches;
 
 // 个人设置（保存在浏览器）
 const PREF = Object.assign({ hd: !isMobile, ao: false, bg: 'light', autoInfo: !isMobile, bothSides: false, style: 'illus', outline: true }, (() => { try { return JSON.parse(localStorage.getItem('viewerPref') || '{}'); } catch { return {}; } })());
@@ -96,14 +97,20 @@ let bodyBox = new THREE.Box3(new THREE.Vector3(-0.3, 0, -0.15), new THREE.Vector
 let needRender = true;
 const requestRender = () => needRender = true;
 controls.addEventListener('change', requestRender);
+let lastSize = '';
 function resize() {
-  const r = canvas.parentElement.getBoundingClientRect();
-  renderer.setSize(r.width, r.height, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(r.width, r.height);
-  outline.setSize(Math.round(r.width * renderer.getPixelRatio()), Math.round(r.height * renderer.getPixelRatio())); outline.mat.uniforms.uWidth.value = Math.max(1, renderer.getPixelRatio() * 0.8);
+  const r = canvas.parentElement.getBoundingClientRect(), pr = renderer.getPixelRatio();
+  const key = `${r.width}x${r.height}@${pr}`;
+  if (key !== lastSize) {   // 尺寸没变就不重新分配画布（拖动底部面板时会频繁触发）
+    lastSize = key;
+    renderer.setSize(r.width, r.height, false); composer.setPixelRatio(pr); composer.setSize(r.width, r.height);
+    outline.setSize(Math.round(r.width * pr), Math.round(r.height * pr)); outline.mat.uniforms.uWidth.value = Math.max(1, pr * 0.8);
+  }
   camera.aspect = r.width / r.height;
-  const sheet = sheetHeight();
-  canvas.parentElement.style.setProperty('--sheet', sheet + 'px');
-  if (sheet) camera.setViewOffset(r.width, r.height, 0, sheet / 2, r.width, r.height); else camera.clearViewOffset();
+  const ins = overlayInsets();   // 手机上被底部 / 右侧详情面板盖住的部分：模型往空出来的地方挪
+  canvas.parentElement.style.setProperty('--sheet', ins.bottom + 'px');
+  canvas.parentElement.style.setProperty('--sheetR', ins.right + 'px');
+  if (ins.bottom || ins.right) camera.setViewOffset(r.width, r.height, ins.right / 2, ins.bottom / 2, r.width, r.height); else camera.clearViewOffset();
   camera.updateProjectionMatrix(); PIX.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, r.height); requestRender();
 }
 new ResizeObserver(resize).observe(canvas.parentElement);
@@ -452,9 +459,10 @@ function blockedRects(r) {
   }
   return out;
 }
-function sheetHeight() {
+function overlayInsets() {   // 手机竖屏：详情面板在底部；手机横屏：在右侧
   const info = document.getElementById('info');
-  return innerWidth <= 820 && info && !info.classList.contains('hidden') ? info.offsetHeight : 0;
+  if (!mobileLayout() || !info || info.classList.contains('hidden')) return { bottom: 0, right: 0 };
+  return landscapeLayout() ? { bottom: 0, right: info.offsetWidth } : { bottom: info.offsetHeight, right: 0 };
 }
 function positionLabel() {
   if (label.classList.contains('hidden') || !primary) return;
@@ -464,8 +472,8 @@ function positionLabel() {
   if (v.z > 1) { label.style.visibility = 'hidden'; return; }
   // 先读完所有尺寸，再统一写样式，避免反复触发页面重排
   const x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
-  const w = label.offsetWidth, h = label.offsetHeight, bottom = r.height - sheetHeight(), rects = blockedRects(r);
-  const clampX = lx => Math.max(8, Math.min(r.width - w - 8, lx)), clampY = ly => Math.max(8, Math.min(bottom - h - 8, ly));
+  const ins = overlayInsets(), w = label.offsetWidth, h = label.offsetHeight, bottom = r.height - ins.bottom, right = r.width - ins.right, rects = blockedRects(r);
+  const clampX = lx => Math.max(8, Math.min(right - w - 8, lx)), clampY = ly => Math.max(8, Math.min(bottom - h - 8, ly));
   const cands = [[x + 18, y - h / 2], [x - w - 18, y - h / 2], [x - w / 2, y + 18], [x - w / 2, y - h - 18], [x + 18, y + 18], [x - w - 18, y - h - 18]];
   let best = null;
   for (const [cx, cy] of cands) {
@@ -476,7 +484,7 @@ function positionLabel() {
     if (!best || cost < best[2]) best = [lx, ly, cost];
   }
   const dot = $('#labelDot');
-  dot.style.left = x + 'px'; dot.style.top = y + 'px'; dot.style.display = y < bottom ? 'block' : 'none';
+  dot.style.left = x + 'px'; dot.style.top = y + 'px'; dot.style.display = y < bottom && x < right ? 'block' : 'none';
   label.style.left = best[0] + 'px'; label.style.top = best[1] + 'px'; label.style.visibility = 'visible';
 }
 afterRender.push(positionLabel);
@@ -525,7 +533,7 @@ $('#vtools').addEventListener('click', e => {
   if (a === 'redo') return redo();
   if (a === 'reset') return resetAll();
 });
-function openSearch() { if (innerWidth <= 820) $('#side').classList.add('open'); gotoTab('search'); setTimeout(() => $('#q').focus(), 50); }
+function openSearch() { if (mobileLayout()) $('#side').classList.add('open'); gotoTab('search'); setTimeout(() => $('#q').focus(), 50); }
 // 层次滑块：由外向内逐层淡化（与 Innerbody 的 Anatomy Layers 相同）
 const LAYER_NAMES = ['全部显示', '淡化浅层肌', '淡化至第 2 层', '淡化至第 3 层', '淡化至第 4 层', '淡化至最深层肌', '淡化全部肌肉', '再淡化骨骼'];
 function setLayerLevel(v) { layerLevel = v; $('#layerRange').value = 7 - v; $('#layerName').textContent = LAYER_NAMES[v]; applyStyles(); }
@@ -879,7 +887,7 @@ $('#tabs').onclick = e => {
   if (t === 'search') { window.__extras?.renderBrowser(); $('#q').focus(); }
 };
 $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
-function closeSideMobile() { if (innerWidth <= 820) $('#side').classList.remove('open'); }
+function closeSideMobile() { if (mobileLayout()) $('#side').classList.remove('open'); }
 
 window.__dbg = { PREF, requestRender, renderNow, outline, get lowRes() { return lowRes; }, get perf() { return { slow, idleFrames, pr: renderer.getPixelRatio() }; }, composer, gtao, meshes, THREE, camera, controls, renderer, scene, sysState, loadSystem, commit, undo, redo, resetAll, setLayerLevel, get selected() { return selected; }, pick: (x, y) => pick({ clientX: x, clientY: y })?.userData.name, selectStructure: (s, b) => selectStructure(s, b), ready: () => !pending && sysState.muscular?.loaded && sysState.skeletal?.loaded };
 // ───────── boot ─────────
@@ -904,6 +912,7 @@ window.__dbg = { PREF, requestRender, renderNow, outline, get lowRes() { return 
   initExtras({ SYSTEMS, SYS, INDEX, DEFS, MUSCLES, meshes, sysState, zhOf, loadSystem, setSysVisible, commit, isolate, fadeOthers, setSelection, frame,
     showInfoForMesh, selectEntry, closeSideMobile, PREF, controls, renderer, renderNow, toast });
   initSection({ renderer, scene, camera, meshes, requestRender, stage: $('#stage'), GHOST });
+  initMobile({ closeInfo });
   initLandmarks({ scene, camera, canvas, meshes, loadSystem, setSysVisible, requestRender, afterRender, getLayer: () => layerLevel, setLayerLevel, openInfo, zhOf, byBase, toast });
   initAnim({ meshes, meshByName, scene, camera, loadSystem, requestRender, setPhase,
     replaceMesh: (o, n) => { const i = meshes.indexOf(o); if (i >= 0) meshes[i] = n; meshByName.set(n.userData.name, n);

@@ -67,7 +67,7 @@ dialog label{display:flex;flex-direction:column;gap:4px;font-size:13px;margin:8p
 dialog fieldset{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:6px 8px}
 dialog legend{font-size:12px;color:var(--mut)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{flex-direction:row;align-items:center;gap:4px;margin:0;background:var(--panel2);padding:3px 8px;border-radius:14px;font-size:12px;flex:none}
-@media (max-width:820px){
+@media (max-width:820px), (max-height:500px) and (orientation:landscape){
   #side{position:absolute;left:0;top:0;bottom:0;width:86vw;max-width:340px;z-index:6;transform:translateX(-100%);transition:transform .2s;box-shadow:4px 0 20px #0008}
   #side.open{transform:none}
   #menuBtn{display:block;z-index:2}
@@ -145,7 +145,7 @@ body.no-en .en-txt{display:none!important}
 #label{position:absolute;z-index:6;background:rgba(255,255,255,.97);color:#1d2733;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.25);min-width:220px;max-width:300px;font-size:13px;user-select:none}
 #label.hidden{display:none}
 .lb-head{display:flex;justify-content:space-between;gap:8px;padding:8px 10px 6px}
-.lb-head b{font-size:14px}.lb-side{font-weight:400;color:#6b7682;margin-left:6px;font-size:12px}
+.lb-head b{font-size:14px}.lb-side{font-weight:400;color:#6b7682;margin-left:6px;font-size:12px;white-space:nowrap}
 .lb-en{color:#5b6672;font-size:11.5px;margin-top:2px}
 .lb-icons{display:flex;gap:2px;align-items:flex-start}.lb-icons button{border:none;background:none;color:#4a5562;padding:2px 4px;font-size:13px}
 .lb-acts{display:flex;border-top:1px solid #e3e7ec}.lb-acts button{flex:1;border:none;border-radius:0;background:none;color:#1d2733;font-size:12.5px;padding:7px 4px;border-right:1px solid #e3e7ec}
@@ -196,10 +196,10 @@ dialog.helpdlg[open]{display:flex}
 .keys{width:100%;border-collapse:collapse}.keys td,.keys th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 .keys th{color:var(--acc);padding-top:12px}
 kbd{background:#0f1216;border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:12px;font-family:inherit}
-@media (max-width:820px){
+@media (max-width:820px), (max-height:500px) and (orientation:landscape){
   #vtools{top:56px;left:8px}.vgroup button{width:34px;height:32px;font-size:15px}
   #layerPop{left:50px;top:100px}
-  #label{min-width:180px;max-width:240px}
+  #label{min-width:min(260px,calc(100% - 64px));max-width:min(300px,calc(100% - 64px))}
   #nav{bottom:auto;top:56px;right:8px;flex-direction:column}
   #toolbar{top:10px;right:8px;left:auto;transform:none;bottom:auto}
 }
@@ -214,7 +214,7 @@ kbd{background:#0f1216;border:1px solid var(--line);border-radius:4px;padding:1p
 #apPhase{flex-basis:100%;font-size:13px;padding-left:2px}
 #apPhase[data-k=con]{color:#1e6fe0}#apPhase[data-k=iso]{color:#9a1fc0}#apPhase[data-k=ecc]{color:#169a47}#apPhase[data-k=str]{color:#b38600}#apPhase[data-k=rel]{color:#0e8aa0}
 #apPhase::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;background:currentColor}
-@media (max-width:820px){#animBar{bottom:calc(var(--sheet,0px) + 12px);left:52px;right:8px;width:auto;transform:none}}
+@media (max-width:820px), (max-height:500px) and (orientation:landscape){#animBar{bottom:calc(var(--sheet,0px) + 12px);left:52px;right:8px;width:auto;transform:none}}
 
 /* 骨性标志 / 起止点 */
 #lmkLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
@@ -246,6 +246,55 @@ p.desc{font-size:14px;line-height:1.7;margin:4px 0}
 #secPop .secRow button{border:1px solid #cfd6dd;background:#fff;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer}
 #secPop .hint{font-size:11px;margin:0}
 #vtools button.on[data-act=section]{background:#ff8f00;color:#fff}
-@media (max-width:820px){#secPop{left:50px;top:100px;width:220px}}
+@media (max-width:820px), (max-height:500px) and (orientation:landscape){#secPop{left:50px;top:100px;width:220px}}
 
 .brand{position:relative}#acct{position:absolute;right:14px;top:14px;font-size:12px}#acct a,#storeHint a{color:var(--acc)}
+
+/* ───────── 手机 / 窄屏适配 ───────── */
+#scrim,#sideClose,#sheetGrip{display:none}
+@media (max-width:820px), (max-height:500px) and (orientation:landscape){
+  #info{max-height:58vh;max-height:58dvh;transition:height .18s}
+  #scrim{display:block;position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.38);opacity:0;pointer-events:none;transition:opacity .2s}
+  body.side-open #scrim{opacity:1;pointer-events:auto}
+  #side{touch-action:pan-y}
+  #side.dragging{transition:none}
+  #sideClose{display:flex;align-items:center;justify-content:center;position:absolute;right:8px;top:8px;width:40px;height:40px;font-size:20px;border:none;background:transparent;color:var(--mut)}
+  .brand{padding-right:52px}
+  #acct{right:56px;top:16px}
+  #vtools{max-height:calc(100% - 64px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  #vtools::-webkit-scrollbar{display:none}
+  /* 底部详情面板：顶部有拖动条，可下拉收起、上拉展开 */
+  #sheetGrip{display:flex;justify-content:center;align-items:center;position:sticky;top:-14px;margin:-14px -16px 4px;height:28px;z-index:2;background:var(--panel);cursor:grab;touch-action:none;border-radius:14px 14px 0 0}
+  #sheetGrip span{width:44px;height:5px;border-radius:3px;background:#5a6473}
+  #info.peek{height:116px;max-height:none;overflow:hidden}
+  #info.full{height:88vh;height:88dvh;max-height:none}
+  #info.dragging{transition:none;max-height:none}
+  #info .close{width:40px;height:40px;right:6px;top:6px;z-index:3}
+  /* 名称标签更紧凑：英文 / 拉丁名只占一行，完整名称在详情面板里 */
+  #label .lb-head>div:first-child{min-width:0}
+  #label .lb-icons{flex:none}
+  #label .lb-en{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 防止 iPhone 点输入框时页面自动放大 */
+  input,select,textarea{font-size:16px}
+  /* 对话框：不超出屏幕，保存按钮始终可见 */
+  dialog{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:14px}
+  dialog .row.end{position:sticky;bottom:-14px;margin:0 -14px -14px;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line);z-index:1}
+  dialog .row.end button{min-height:40px;padding:6px 16px}
+}
+/* 手指操作：按钮加大，好点中 */
+@media (pointer:coarse){
+  .lb-acts button{padding:11px 4px;font-size:14px}
+  .lb-icons button{min-width:34px;min-height:32px;font-size:15px}
+  .lb-menu button{padding:12px 14px;font-size:14px}
+  #nav button{width:40px;height:40px}
+}
+/* 横屏手机：详情面板改为右侧面板，模型留在左边 */
+@media (max-height:500px) and (orientation:landscape){
+  #info{left:auto;top:0;right:0;bottom:0;width:min(400px,48vw);max-height:none;border-top:none;border-left:1px solid var(--line);border-radius:14px 0 0 14px;box-shadow:-6px 0 20px #0008}
+  #info.peek,#info.full{height:auto}
+  #sheetGrip{display:none}
+  #toolbar{max-width:calc(100% - var(--sheetR,0px) - 70px);right:calc(var(--sheetR,0px) + 8px)}
+  #nav{right:calc(var(--sheetR,0px) + 8px)}
+  #animBar{right:calc(var(--sheetR,0px) + 8px)}
+  #side{max-width:320px}
+}
