@@ -485,10 +485,13 @@ function updateSideBtn() {
 }
 function rehighlight() {
   if (!cur) return;
+  if (cur.paint) { cur.paint(cur.bilateral || sides === 'both' ? null : side()); return; }   // 由调用方自己着色（动作反查）
   C.highlight(cur.primary, cur.secondary || [], cur.bilateral || sides === 'both' ? null : side(), !!cur.fade);
 }
-export async function play(id) {
+export function registerAnim(id, def) { EX_ANIMS[id] = def; }
+export async function play(id, startSide) {
   const a = getAnim(id); if (!a) return;
+  if (startSide === 'r' || startSide === 'l') sides = startSide;
   document.body.classList.add('animating');
   $('#animBar').classList.remove('hidden'); $('#apName').textContent = a.name; $('#apPhase').textContent = '正在准备骨架…（第一次需要几秒）'; $('#apPhase').dataset.k = '';
   setPlaying(false);

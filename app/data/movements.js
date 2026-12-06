@@ -1,0 +1,125 @@
+// 关节动作词表：「动作 → 肌肉」反查、肌肉条目里的「参与的动作」、专题课程都用它。
+// id：动作代码；opp：相反动作（它的主动肌就是本动作的拮抗肌）；
+// axial：躯干 / 颈 / 下颌这类「分左右方向」的动作——'ipsi' 表示由同侧肌肉完成（侧屈），'rot' 表示有的肌肉转向同侧、有的转向对侧（旋转）；
+//        这类动作的拮抗肌是另一侧做同一动作的肌肉。
+// demo：3D 演示（关节角度写法同 anim-tests.js，默认演示右侧）。没有 demo 的动作只做静态高亮（手指、面部、眼球等骨架还不能动的部位）。
+window.MOVE_GROUPS = [
+  { id: 'jaw', zh: '颞下颌关节（下颌）' },
+  { id: 'neck', zh: '颈部与头' },
+  { id: 'scap', zh: '肩胛骨' },
+  { id: 'sh', zh: '肩关节' },
+  { id: 'el', zh: '肘与前臂' },
+  { id: 'wr', zh: '腕' },
+  { id: 'hand', zh: '手指与拇指' },
+  { id: 'trunk', zh: '躯干与骨盆' },
+  { id: 'core', zh: '呼吸与核心' },
+  { id: 'hip', zh: '髋关节' },
+  { id: 'kn', zh: '膝关节' },
+  { id: 'foot', zh: '踝与足' },
+  { id: 'face', zh: '面部表情' },
+  { id: 'eye', zh: '眼与舌' },
+];
+
+window.MOVEMENTS = [
+  // ── 下颌 ──
+  { id: 'jaw.close', g: 'jaw', zh: '闭口（上提下颌）', opp: 'jaw.open', desc: '咬合、咀嚼时把下颌往上抬。', demo: { pose: { 'jaw.open': 0 }, start: { 'jaw.open': 22 }, frame: 'head', view: 'face', bi: 1 } },
+  { id: 'jaw.open', g: 'jaw', zh: '张口（下降下颌）', opp: 'jaw.close', desc: '张嘴。用力张口时舌骨上肌群和翼外肌参与，平时轻轻张口主要靠重力。', demo: { pose: { 'jaw.open': 26 }, frame: 'head', view: 'face', bi: 1 } },
+  { id: 'jaw.prot', g: 'jaw', zh: '下颌前伸', opp: 'jaw.retr', desc: '把下巴往前推（地包天的姿势）。', demo: { pose: { 'jaw.fwd': 0.007, 'jaw.open': 4 }, frame: 'head', view: 'right', bi: 1 } },
+  { id: 'jaw.retr', g: 'jaw', zh: '下颌后缩', opp: 'jaw.prot', desc: '把前伸的下巴收回来。', demo: { pose: { 'jaw.fwd': -0.002 }, start: { 'jaw.fwd': 0.006 }, frame: 'head', view: 'right', bi: 1 } },
+  { id: 'jaw.lat', g: 'jaw', zh: '下颌侧移', axial: 'rot', desc: '研磨食物时下颌左右移动。下颌移向哪侧，主要由对侧的翼外肌、翼内肌拉动。', demo: { pose: { 'jaw.shift': 0.005, 'jaw.open': 3 }, frame: 'head', view: 'front' } },
+  // ── 颈部 ──
+  { id: 'neck.flex', g: 'neck', zh: '屈颈（低头）', opp: 'neck.ext', desc: '下巴往胸口靠。', demo: { pose: { 'neck.flex': 35, 'head.flex': 10 }, frame: 'neck', view: 'right', bi: 1 } },
+  { id: 'neck.ext', g: 'neck', zh: '伸颈（抬头后仰）', opp: 'neck.flex', desc: '头往后仰、看天花板。', demo: { pose: { 'neck.flex': -30, 'head.flex': -10 }, frame: 'neck', view: 'right', bi: 1 } },
+  { id: 'neck.nod', g: 'neck', zh: '点头（上颈段屈曲）', opp: 'neck.uext', desc: '只在头颈交界处点头、收下巴（「双下巴」动作），颈部下段不动。', demo: { pose: { 'head.flex': 18 }, frame: 'head', view: 'right', bi: 1 } },
+  { id: 'neck.uext', g: 'neck', zh: '抬下巴（上颈段伸展）', opp: 'neck.nod', desc: '只在头颈交界处把下巴微微抬起。', demo: { pose: { 'head.flex': -15 }, frame: 'head', view: 'right', bi: 1 } },
+  { id: 'neck.lat', g: 'neck', zh: '颈侧屈（耳朵靠向肩膀）', axial: 'ipsi', desc: '向哪侧侧屈，就由哪侧的肌肉收缩；另一侧的同名肌肉被拉长。', demo: { pose: { 'neck.lat': 30 }, frame: 'neck', view: 'front' } },
+  { id: 'neck.rot', g: 'neck', zh: '转头（颈旋转）', axial: 'rot', desc: '向右转头时，右侧的夹肌、肩胛提肌等（同侧旋转肌）和左侧的胸锁乳突肌、上斜方肌等（对侧旋转肌）一起收缩。', demo: { pose: { 'neck.rot': 55 }, frame: 'neck', view: 'front' } },
+  // ── 肩胛 ──
+  { id: 'scap.elev', g: 'scap', zh: '肩胛上提（耸肩）', opp: 'scap.dep', desc: '把肩膀往耳朵方向耸。', demo: { pose: { 'gird.elev': 12 }, frame: 'shoulder', view: 'back', bi: 1 } },
+  { id: 'scap.dep', g: 'scap', zh: '肩胛下降（沉肩）', opp: 'scap.elev', desc: '把肩膀往下沉，或撑起身体（双杠臂屈伸的撑起位）。', demo: { pose: { 'gird.elev': -6 }, frame: 'shoulder', view: 'back', bi: 1 } },
+  { id: 'scap.prot', g: 'scap', zh: '肩胛前伸（向前推）', opp: 'scap.retr', desc: '肩胛骨沿胸廓向前外滑动，像出拳、俯卧撑最高点再推一下。', demo: { pose: { 'gird.prot': 14, 'sh.flex': 90 }, start: { 'sh.flex': 90 }, frame: 'shoulder', view: 'back' } },
+  { id: 'scap.retr', g: 'scap', zh: '肩胛后缩（夹肩胛）', opp: 'scap.prot', desc: '两侧肩胛骨往脊柱方向夹紧。', demo: { pose: { 'gird.prot': -12 }, frame: 'shoulder', view: 'back', bi: 1 } },
+  { id: 'scap.up', g: 'scap', zh: '肩胛上回旋', opp: 'scap.down', desc: '举手过头时肩胛骨下角向外上转，让关节盂朝上。由上斜方肌、下斜方肌和前锯肌组成的「力偶」完成。演示用举臂过头代替。', demo: { pose: { 'sh.abd': 160 }, frame: 'shoulder', view: 'back' } },
+  { id: 'scap.down', g: 'scap', zh: '肩胛下回旋', opp: 'scap.up', desc: '手臂从举过头放回体侧时，肩胛骨下角转回内下方。', demo: { pose: { 'sh.abd': 10 }, start: { 'sh.abd': 160 }, frame: 'shoulder', view: 'back' } },
+  // ── 肩关节 ──
+  { id: 'sh.flex', g: 'sh', zh: '肩前屈（向前抬臂）', opp: 'sh.ext', desc: '手臂从体侧向前、向上抬起。', demo: { pose: { 'sh.flex': 120 }, frame: 'shoulder', view: 'right' } },
+  { id: 'sh.ext', g: 'sh', zh: '肩后伸（手臂向后）', opp: 'sh.flex', desc: '手臂向身体后方摆，或从前举位往下拉（划船、下拉）。', demo: { pose: { 'sh.flex': -40 }, frame: 'shoulder', view: 'right' } },
+  { id: 'sh.abd', g: 'sh', zh: '肩外展（侧抬手臂）', opp: 'sh.add', desc: '手臂从体侧向外抬起。冈上肌启动，三角肌中束主力。', demo: { pose: { 'sh.abd': 100 }, frame: 'shoulder', view: 'front' } },
+  { id: 'sh.add', g: 'sh', zh: '肩内收（手臂收回体侧）', opp: 'sh.abd', desc: '把侧举的手臂往下拉回体侧（引体向上、高位下拉的主要动作之一）。', demo: { pose: { 'sh.abd': 0 }, start: { 'sh.abd': 110 }, frame: 'shoulder', view: 'front' } },
+  { id: 'sh.er', g: 'sh', zh: '肩外旋', opp: 'sh.ir', desc: '屈肘 90°，前臂向外打开（像打开门）。', demo: { pose: { 'sh.er': 60, 'el.flex': 90, 'fa.pro': 80 }, start: { 'el.flex': 90, 'fa.pro': 80 }, frame: 'arm', view: 'front' } },
+  { id: 'sh.ir', g: 'sh', zh: '肩内旋', opp: 'sh.er', desc: '屈肘 90°，前臂向内收到肚子前（像关门）。', demo: { pose: { 'sh.er': -60, 'el.flex': 90, 'fa.pro': 80 }, start: { 'el.flex': 90, 'fa.pro': 80 }, frame: 'arm', view: 'front' } },
+  { id: 'sh.hadd', g: 'sh', zh: '肩水平内收（夹胸）', opp: 'sh.habd', desc: '手臂平举在体侧，向前往身体中线合拢（飞鸟、俯卧撑）。', demo: { pose: { 'sh.abd': 90, 'sh.hz': 80 }, start: { 'sh.abd': 90 }, frame: 'shoulder', view: 'front' } },
+  { id: 'sh.habd', g: 'sh', zh: '肩水平外展（向后打开）', opp: 'sh.hadd', desc: '手臂前平举，向两侧往后打开（反向飞鸟、面拉）。', demo: { pose: { 'sh.abd': 90, 'sh.hz': -10 }, start: { 'sh.abd': 90, 'sh.hz': 80 }, frame: 'shoulder', view: 'back' } },
+  // ── 肘与前臂 ──
+  { id: 'el.flex', g: 'el', zh: '屈肘', opp: 'el.ext', desc: '把前臂往上臂方向弯（弯举）。', demo: { pose: { 'el.flex': 120 }, frame: 'arm', view: 'right' } },
+  { id: 'el.ext', g: 'el', zh: '伸肘', opp: 'el.flex', desc: '把弯着的手臂伸直（臂屈伸、推的最后阶段）。', demo: { pose: { 'el.flex': 0 }, start: { 'el.flex': 120 }, frame: 'arm', view: 'right' } },
+  { id: 'fa.sup', g: 'el', zh: '前臂旋后（掌心转向上）', opp: 'fa.pro', desc: '屈肘时把掌心翻向上（拧螺丝、端碗）。', demo: { pose: { 'el.flex': 90, 'fa.pro': -10 }, start: { 'el.flex': 90, 'fa.pro': 150 }, frame: 'forearm', view: 'front' } },
+  { id: 'fa.pro', g: 'el', zh: '前臂旋前（掌心转向下）', opp: 'fa.sup', desc: '屈肘时把掌心翻向下（倒水、拍桌子）。', demo: { pose: { 'el.flex': 90, 'fa.pro': 160 }, start: { 'el.flex': 90 }, frame: 'forearm', view: 'front' } },
+  // ── 腕 ──
+  { id: 'wr.flex', g: 'wr', zh: '屈腕（掌屈）', opp: 'wr.ext', desc: '手掌向前臂掌侧弯。', demo: { pose: { 'el.flex': 90, 'fa.pro': 160, 'wr.flex': 60 }, start: { 'el.flex': 90, 'fa.pro': 160 }, frame: 'forearm', view: 'right' } },
+  { id: 'wr.ext', g: 'wr', zh: '伸腕（背伸）', opp: 'wr.flex', desc: '手背向前臂背侧翘起（俯卧撑撑地时的腕角度）。', demo: { pose: { 'el.flex': 90, 'fa.pro': 160, 'wr.flex': -55 }, start: { 'el.flex': 90, 'fa.pro': 160 }, frame: 'forearm', view: 'right' } },
+  { id: 'wr.rad', g: 'wr', zh: '腕桡偏（向拇指侧偏）', opp: 'wr.uln', desc: '手向拇指一侧偏（举锤子准备砸下）。', demo: { pose: { 'el.flex': 90, 'fa.pro': 80, 'wr.dev': 20 }, start: { 'el.flex': 90, 'fa.pro': 80 }, frame: 'forearm', view: 'right' } },
+  { id: 'wr.uln', g: 'wr', zh: '腕尺偏（向小指侧偏）', opp: 'wr.rad', desc: '手向小指一侧偏（锤子砸下去）。', demo: { pose: { 'el.flex': 90, 'fa.pro': 80, 'wr.dev': -30 }, start: { 'el.flex': 90, 'fa.pro': 80 }, frame: 'forearm', view: 'right' } },
+  // ── 手指与拇指（骨架还没有手指关节，只做静态高亮）──
+  { id: 'fi.flex', g: 'hand', zh: '屈指（握拳）', opp: 'fi.ext', desc: '弯手指、握紧。指深屈肌弯指尖，指浅屈肌弯中间指节。' },
+  { id: 'fi.ext', g: 'hand', zh: '伸指（张开手掌）', opp: 'fi.flex', desc: '把握拳的手指伸直。' },
+  { id: 'fi.abd', g: 'hand', zh: '手指分开', opp: 'fi.add', desc: '以中指为中线把手指张开。' },
+  { id: 'fi.add', g: 'hand', zh: '手指并拢', opp: 'fi.abd', desc: '把张开的手指并到一起（夹住一张纸）。' },
+  { id: 'th.flex', g: 'hand', zh: '屈拇指', opp: 'th.ext', desc: '弯拇指（尤其是指尖那一节）。' },
+  { id: 'th.ext', g: 'hand', zh: '伸拇指', opp: 'th.flex', desc: '把拇指伸直、向手背方向抬（点赞的拇指再往后掰）。' },
+  { id: 'th.abd', g: 'hand', zh: '拇指外展', opp: 'th.add', desc: '拇指离开手掌、向前方（掌侧）抬起。' },
+  { id: 'th.add', g: 'hand', zh: '拇指内收（捏紧）', opp: 'th.abd', desc: '拇指向手掌 / 示指方向收拢，用力捏住东西。' },
+  { id: 'th.opp', g: 'hand', zh: '拇指对掌', desc: '拇指指腹去碰小指指腹——人手最重要的精细动作之一。' },
+  // ── 躯干与骨盆 ──
+  { id: 'tr.flex', g: 'trunk', zh: '躯干前屈（卷腹）', opp: 'tr.ext', desc: '胸廓向骨盆靠拢、弯腰卷起上身。', demo: { pose: { 'trunk.flex': 35, 'neck.flex': 15 }, frame: 'trunk', view: 'right', bi: 1 } },
+  { id: 'tr.ext', g: 'trunk', zh: '躯干后伸', opp: 'tr.flex', desc: '挺直、向后仰（从弯腰站起来的后半程）。', demo: { pose: { 'trunk.flex': -20 }, frame: 'trunk', view: 'right', bi: 1 } },
+  { id: 'tr.lat', g: 'trunk', zh: '躯干侧屈', axial: 'ipsi', desc: '向一侧弯腰。向右侧屈由右侧的腹斜肌、腰方肌、竖脊肌收缩完成；左侧的同名肌肉被拉长或做离心控制。', demo: { pose: { 'trunk.lat': 25 }, frame: 'trunk', view: 'front' } },
+  { id: 'tr.rot', g: 'trunk', zh: '躯干旋转', axial: 'rot', desc: '向右转身时，左侧腹外斜肌和右侧腹内斜肌一起收缩（像一条斜线）；深层的多裂肌是对侧的。', demo: { pose: { 'trunk.rot': 35 }, frame: 'trunk', view: 'front' } },
+  { id: 'pel.post', g: 'trunk', zh: '骨盆后倾', opp: 'pel.ant', desc: '把骨盆前缘向上卷、腰背贴平地面（死虫、平板时的「收尾巴」）。' },
+  { id: 'pel.ant', g: 'trunk', zh: '骨盆前倾', opp: 'pel.post', desc: '骨盆前缘向下、腰椎前凸加大（塌腰翘臀）。' },
+  { id: 'pel.hike', g: 'trunk', zh: '提髋（骨盆上提）', axial: 'ipsi', desc: '单腿站，把悬空一侧的骨盆往上提。主要由同侧腰方肌完成。', demo: { pose: { 'pelvis.tilt': 8 }, frame: 'lower', view: 'back' } },
+  // ── 呼吸与核心 ──
+  { id: 'br.in', g: 'core', zh: '吸气', opp: 'br.out', desc: '膈肌下降是主力；用力吸气时斜角肌、胸锁乳突肌、肋间外肌、胸小肌等辅助吸气肌参与。', demo: { pose: { 'trunk.flex': -3, 'gird.elev': 2, 'girdO.elev': 2 }, frame: 'trunk', view: 'right', bi: 1 } },
+  { id: 'br.out', g: 'core', zh: '用力呼气', opp: 'br.in', desc: '平静呼气是被动的；用力呼气、咳嗽、吹气球时腹肌和肋间内肌收缩。' },
+  { id: 'core.brace', g: 'core', zh: '核心收紧（增加腹内压）', desc: '腹横肌、腹内外斜肌、膈肌、盆底肌和多裂肌像一个「罐子」一起收紧，在搬重物、深蹲硬拉时稳定腰椎。' },
+  // ── 髋 ──
+  { id: 'hip.flex', g: 'hip', zh: '屈髋（抬腿）', opp: 'hip.ext', desc: '大腿向前抬起（抬膝、仰卧举腿）。', demo: { pose: { 'hip.flex': 90, 'kn.flex': 90 }, frame: 'leg', view: 'right' } },
+  { id: 'hip.ext', g: 'hip', zh: '伸髋（大腿向后）', opp: 'hip.flex', desc: '大腿向后摆，或从屈髋位站直（臀桥、硬拉锁定）。', demo: { pose: { 'hip.flex': -20 }, frame: 'leg', view: 'right' } },
+  { id: 'hip.abd', g: 'hip', zh: '髋外展（侧抬腿）', opp: 'hip.add', desc: '大腿向外侧抬起；单腿站立时防止对侧骨盆下沉。', demo: { pose: { 'hip.abd': 35 }, frame: 'legs', view: 'front' } },
+  { id: 'hip.add', g: 'hip', zh: '髋内收（并腿）', opp: 'hip.abd', desc: '把外展的大腿收回、向中线并拢。', demo: { pose: { 'hip.abd': -5 }, start: { 'hip.abd': 35 }, frame: 'legs', view: 'front' } },
+  { id: 'hip.er', g: 'hip', zh: '髋外旋', opp: 'hip.ir', desc: '大腿向外转、膝盖指向外侧（蚌式开合、盘腿）。', demo: { pose: { 'hip.flex': 90, 'kn.flex': 90, 'hip.er': 35 }, start: { 'hip.flex': 90, 'kn.flex': 90 }, frame: 'leg', view: 'front' } },
+  { id: 'hip.ir', g: 'hip', zh: '髋内旋', opp: 'hip.er', desc: '大腿向内转、膝盖指向内侧。', demo: { pose: { 'hip.flex': 90, 'kn.flex': 90, 'hip.er': -30 }, start: { 'hip.flex': 90, 'kn.flex': 90 }, frame: 'leg', view: 'front' } },
+  // ── 膝 ──
+  { id: 'kn.flex', g: 'kn', zh: '屈膝', opp: 'kn.ext', desc: '小腿向大腿后方弯（腿弯举）。', demo: { pose: { 'kn.flex': 100 }, frame: 'leg', view: 'right' } },
+  { id: 'kn.ext', g: 'kn', zh: '伸膝', opp: 'kn.flex', desc: '把弯着的膝盖伸直（腿屈伸、深蹲站起）。', demo: { pose: { 'kn.flex': 0, 'hip.flex': 70 }, start: { 'kn.flex': 90, 'hip.flex': 70 }, frame: 'leg', view: 'right' } },
+  { id: 'kn.tir', g: 'kn', zh: '小腿内旋', opp: 'kn.ter', desc: '屈膝时脚尖向内转。腘肌在开始屈膝时用它「解锁」膝关节。', demo: { pose: { 'hip.flex': 90, 'kn.flex': 90, 'kn.ir': 20 }, start: { 'hip.flex': 90, 'kn.flex': 90 }, frame: 'leg', view: 'front' } },
+  { id: 'kn.ter', g: 'kn', zh: '小腿外旋', opp: 'kn.tir', desc: '屈膝时脚尖向外转。', demo: { pose: { 'hip.flex': 90, 'kn.flex': 90, 'kn.ir': -25 }, start: { 'hip.flex': 90, 'kn.flex': 90 }, frame: 'leg', view: 'front' } },
+  // ── 踝与足 ──
+  { id: 'an.df', g: 'foot', zh: '踝背屈（勾脚）', opp: 'an.pf', desc: '脚尖往上勾、向小腿靠。', demo: { pose: { 'hip.flex': 30, 'kn.flex': 30, 'an.df': 20 }, start: { 'hip.flex': 30, 'kn.flex': 30 }, frame: 'foot', view: 'right' } },
+  { id: 'an.pf', g: 'foot', zh: '踝跖屈（绷脚 / 踮脚）', opp: 'an.df', desc: '脚尖往下踩（提踵、蹬地）。', demo: { pose: { 'hip.flex': 30, 'kn.flex': 30, 'an.df': -35 }, start: { 'hip.flex': 30, 'kn.flex': 30 }, frame: 'foot', view: 'right' } },
+  { id: 'ft.inv', g: 'foot', zh: '足内翻（脚底转向内）', opp: 'ft.ev', desc: '脚底朝向身体中线。崴脚最常见的方向。', demo: { pose: { 'hip.flex': 30, 'kn.flex': 30, 'an.inv': 25 }, start: { 'hip.flex': 30, 'kn.flex': 30 }, frame: 'foot', view: 'front' } },
+  { id: 'ft.ev', g: 'foot', zh: '足外翻（脚底转向外）', opp: 'ft.inv', desc: '脚底朝外。腓骨肌负责，能防止崴脚。', demo: { pose: { 'hip.flex': 30, 'kn.flex': 30, 'an.inv': -15 }, start: { 'hip.flex': 30, 'kn.flex': 30 }, frame: 'foot', view: 'front' } },
+  { id: 'toe.flex', g: 'foot', zh: '屈趾（脚趾抓地）', desc: '脚趾向下弯、抓地。' },
+  { id: 'arch', g: 'foot', zh: '支撑足弓', desc: '站立、走路时维持足内侧纵弓不塌陷。' },
+  // ── 面部表情 ──
+  { id: 'face.brow', g: 'face', zh: '抬眉（皱额头）', opp: 'face.frown', desc: '额头出现横纹。' },
+  { id: 'face.frown', g: 'face', zh: '皱眉', opp: 'face.brow', desc: '眉头向内下靠拢，出现竖纹。' },
+  { id: 'face.eye', g: 'face', zh: '闭眼 / 用力挤眼', opp: 'eye.open', desc: '轻闭眼用睑部，用力挤眼用眶部。' },
+  { id: 'face.nose', g: 'face', zh: '张鼻孔 / 皱鼻', desc: '鼻孔扩大或鼻子皱起（嫌弃的表情）。' },
+  { id: 'face.smile', g: 'face', zh: '笑（口角向外上）', opp: 'face.down', desc: '颧大肌把口角拉向外上方。' },
+  { id: 'face.lipup', g: 'face', zh: '提上唇（露上牙）', desc: '上唇上提，加深鼻唇沟。' },
+  { id: 'face.pucker', g: 'face', zh: '闭唇 / 噘嘴', desc: '抿嘴、噘嘴、吹口哨。' },
+  { id: 'face.cheek', g: 'face', zh: '鼓腮吹气 / 颊压牙', desc: '把脸颊压向牙齿，或鼓腮把气吹出去。' },
+  { id: 'face.down', g: 'face', zh: '口角下拉', opp: 'face.smile', desc: '悲伤、不屑的表情。' },
+  { id: 'face.chin', g: 'face', zh: '撅下巴（下唇前推）', desc: '委屈、怀疑的表情，下巴皮肤起皱。' },
+  { id: 'face.neck', g: 'face', zh: '绷紧颈前皮肤', desc: '用力咧嘴时颈前出现竖条（颈阔肌）。' },
+  // ── 眼与舌 ──
+  { id: 'eye.open', g: 'eye', zh: '睁眼（上提眼睑）', opp: 'face.eye', desc: '抬起上眼睑。' },
+  { id: 'eye.out', g: 'eye', zh: '眼球外转', opp: 'eye.in', desc: '眼睛看向耳朵一侧。' },
+  { id: 'eye.in', g: 'eye', zh: '眼球内转', opp: 'eye.out', desc: '眼睛看向鼻子一侧（看近处时双眼一起内转）。' },
+  { id: 'eye.up', g: 'eye', zh: '眼球上转（向上看）', opp: 'eye.down', desc: '向上看。' },
+  { id: 'eye.down', g: 'eye', zh: '眼球下转（向下看）', opp: 'eye.up', desc: '向下看（下楼梯、看书）。' },
+  { id: 'tg.out', g: 'eye', zh: '伸舌', opp: 'tg.back', desc: '把舌头伸出口外。' },
+  { id: 'tg.back', g: 'eye', zh: '舌后缩下压', opp: 'tg.out', desc: '把舌头往下、往后压。' },
+  { id: 'swallow', g: 'eye', zh: '吞咽（上提舌骨）', desc: '吞咽时舌骨上肌群把舌骨和喉往上提。' },
+];

@@ -1,0 +1,120 @@
+// 肌肉条目的结构化字段：神经根、主要血供、参与的关节动作（带角色）。
+// roots：神经根节段（如 "C5–C6"）；脑神经写 "CN VII"；分节支配的深层背肌写 "后支"。
+// mv：参与的动作，每项 "动作代码:角色[方向][|只限部分结构]"
+//   角色 P = 主动肌（主力）· S = 协同肌（辅助）
+//   方向（只用于颈 / 躯干 / 下颌旋转与侧移）：I = 转向同侧 · C = 转向对侧
+//   |后面是正则，限定条目中的哪些结构参与（例如胸大肌只有锁骨部参与前屈），下划线代表空格
+// 内容为整理初稿，主要对照 Moore《Clinically Oriented Anatomy》、Kendall《Muscles: Testing and Function》、Kenhub；
+// 不同教材对神经根节段和次要作用的记法有出入，以你手头的教材为准。
+window.MUSCLE_FACTS = {
+  // ── 头部 ──
+  masseter: { roots: 'CN V3', blood: '咬肌动脉（上颌动脉分支）、面横动脉', mv: ['jaw.close:P', 'jaw.prot:S|Superficial'] },
+  temporalis: { roots: 'CN V3', blood: '颞深动脉（上颌动脉分支）、颞浅动脉颞中支', mv: ['jaw.close:P', 'jaw.retr:P', 'jaw.lat:SI'] },
+  lat_pterygoid: { roots: 'CN V3', blood: '上颌动脉翼肌支', mv: ['jaw.prot:P', 'jaw.open:S|Inferior', 'jaw.lat:PC'] },
+  med_pterygoid: { roots: 'CN V3', blood: '上颌动脉翼肌支', mv: ['jaw.close:P', 'jaw.prot:S', 'jaw.lat:PC'] },
+  occipitofrontalis: { roots: 'CN VII', blood: '眶上动脉、滑车上动脉、颞浅动脉、枕动脉', mv: ['face.brow:P|Frontalis'] },
+  digastric: { roots: 'CN V3 · CN VII', blood: '颏下动脉（面动脉）、枕动脉、耳后动脉', mv: ['jaw.open:P', 'swallow:P'] },
+  tongue: { roots: 'CN XII', blood: '舌动脉（颈外动脉分支）', mv: ['tg.out:P|Genioglossus', 'tg.back:P|Hyoglossus'] },
+  // ── 颈部 ──
+  scm: { roots: 'CN XI（C2–C3 本体感觉）', blood: '枕动脉、甲状腺上动脉胸锁乳突肌支', mv: ['neck.flex:P', 'neck.lat:P', 'neck.rot:PC', 'br.in:S'] },
+  scalene_ant: { roots: 'C4–C6', blood: '颈升动脉（甲状颈干分支）', mv: ['neck.lat:P', 'neck.flex:S', 'neck.rot:SC', 'br.in:S'] },
+  scalene_mid: { roots: 'C3–C8', blood: '颈升动脉、颈横动脉', mv: ['neck.lat:P', 'br.in:S'] },
+  scalene_post: { roots: 'C6–C8', blood: '颈横动脉、颈升动脉', mv: ['neck.lat:S', 'br.in:S'] },
+  deep_neck_flexors: { roots: 'C1–C6', blood: '椎动脉、颈升动脉、咽升动脉', mv: ['neck.nod:P', 'neck.flex:S', 'neck.lat:S|lateralis'] },
+  upper_trap: { roots: 'CN XI（C3–C4 本体感觉）', blood: '颈横动脉浅支、枕动脉', mv: ['scap.elev:P', 'scap.up:P', 'neck.ext:S', 'neck.lat:S', 'neck.rot:SC'] },
+  levator_scap: { roots: 'C3–C5', blood: '颈横动脉、肩胛背动脉', mv: ['scap.elev:P', 'scap.down:S', 'neck.lat:S', 'neck.rot:SI'] },
+  splenius_capitis: { roots: 'C3–C4', blood: '枕动脉、颈深动脉', mv: ['neck.ext:P', 'neck.rot:PI', 'neck.lat:S'] },
+  splenius_colli: { roots: 'C5–C6', blood: '枕动脉、颈深动脉、颈横动脉', mv: ['neck.ext:P', 'neck.rot:PI', 'neck.lat:S'] },
+  deep_neck_ext: { roots: 'C3–C8（后支）', blood: '颈深动脉、椎动脉肌支、枕动脉', mv: ['neck.ext:P', 'neck.rot:SC'] },
+  suboccipital: { roots: 'C1（枕下神经）', blood: '椎动脉、枕动脉', mv: ['neck.uext:P', 'neck.rot:SI|major|inferior'] },
+  platysma: { roots: 'CN VII', blood: '颏下动脉、甲状腺上动脉', mv: ['face.neck:P', 'face.down:S'] },
+  // ── 胸部 ──
+  pec_major: { roots: 'C5–T1', blood: '胸肩峰动脉胸肌支、胸外侧动脉、肋间前动脉', mv: ['sh.hadd:P', 'sh.add:P', 'sh.ir:P', 'sh.flex:P|Clavicular', 'sh.ext:S|Sternocostal'] },
+  pec_minor: { roots: 'C8–T1', blood: '胸肩峰动脉、胸外侧动脉', mv: ['scap.prot:S', 'scap.dep:S', 'scap.down:S', 'br.in:S'] },
+  serratus_ant: { roots: 'C5–C7', blood: '胸外侧动脉、胸背动脉', mv: ['scap.prot:P', 'scap.up:P'] },
+  subclavius: { roots: 'C5–C6', blood: '胸肩峰动脉锁骨支', mv: ['scap.dep:S'] },
+  intercostals: { roots: 'T1–T11', blood: '肋间后动脉、肋间前动脉', mv: ['br.in:S|External', 'br.out:S|Internal|Innermost'] },
+  diaphragm: { roots: 'C3–C5', blood: '膈上动脉、膈下动脉、心包膈动脉、肌膈动脉', mv: ['br.in:P', 'core.brace:P'] },
+  // ── 腹部 ──
+  rectus_abd: { roots: 'T7–T12', blood: '腹壁上动脉、腹壁下动脉', mv: ['tr.flex:P', 'pel.post:P', 'br.out:P', 'core.brace:S'] },
+  ext_oblique: { roots: 'T7–T12', blood: '肋间后动脉、腹壁下动脉、旋髂深动脉', mv: ['tr.lat:P', 'tr.rot:PC', 'tr.flex:S', 'pel.post:S', 'br.out:P', 'core.brace:P'] },
+  int_oblique: { roots: 'T7–L1', blood: '腹壁下动脉、旋髂深动脉、肋间后动脉', mv: ['tr.lat:P', 'tr.rot:PI', 'tr.flex:S', 'br.out:P', 'core.brace:P'] },
+  transversus_abd: { roots: 'T7–L1', blood: '腹壁下动脉、旋髂深动脉、肋间后动脉', mv: ['core.brace:P', 'br.out:P'] },
+  ql: { roots: 'T12–L4', blood: '腰动脉、肋下动脉、髂腰动脉', mv: ['pel.hike:P', 'tr.lat:P', 'tr.ext:S', 'br.in:S'] },
+  // ── 背部 ──
+  mid_trap: { roots: 'CN XI（C3–C4 本体感觉）', blood: '颈横动脉', mv: ['scap.retr:P'] },
+  lower_trap: { roots: 'CN XI（C3–C4 本体感觉）', blood: '颈横动脉、肋间后动脉背支', mv: ['scap.dep:P', 'scap.up:P', 'scap.retr:S'] },
+  rhomboids: { roots: 'C4–C5', blood: '肩胛背动脉', mv: ['scap.retr:P', 'scap.down:P', 'scap.elev:S'] },
+  lats: { roots: 'C6–C8', blood: '胸背动脉', mv: ['sh.ext:P', 'sh.add:P', 'sh.ir:S', 'scap.dep:S', 'tr.ext:S'] },
+  iliocostalis: { roots: '后支', blood: '肋间后动脉背支、腰动脉背支', mv: ['tr.ext:P', 'tr.lat:P', 'pel.ant:S', 'neck.ext:S|colli'] },
+  longissimus: { roots: '后支', blood: '肋间后动脉背支、腰动脉背支、枕动脉（头最长肌）', mv: ['tr.ext:P', 'tr.lat:S', 'pel.ant:S', 'neck.ext:S|colli|capitis', 'neck.rot:SI|capitis'] },
+  spinalis: { roots: '后支', blood: '肋间后动脉背支', mv: ['tr.ext:S', 'neck.ext:S|colli|capitis'] },
+  multifidus: { roots: '后支', blood: '腰动脉背支、肋间后动脉背支', mv: ['core.brace:P', 'tr.ext:S', 'tr.rot:SC'] },
+  // ── 肩部 ──
+  delt_ant: { roots: 'C5–C6', blood: '旋肱后动脉、胸肩峰动脉三角肌支', mv: ['sh.flex:P', 'sh.ir:S', 'sh.hadd:S', 'sh.abd:S'] },
+  delt_mid: { roots: 'C5–C6', blood: '旋肱后动脉、胸肩峰动脉三角肌支', mv: ['sh.abd:P'] },
+  delt_post: { roots: 'C5–C6', blood: '旋肱后动脉', mv: ['sh.habd:P', 'sh.ext:P', 'sh.er:S'] },
+  supraspinatus: { roots: 'C5–C6', blood: '肩胛上动脉', mv: ['sh.abd:P'] },
+  infraspinatus: { roots: 'C5–C6', blood: '肩胛上动脉、旋肩胛动脉', mv: ['sh.er:P', 'sh.habd:S'] },
+  subscapularis: { roots: 'C5–C6', blood: '肩胛下动脉、肩胛上动脉', mv: ['sh.ir:P'] },
+  teres_major: { roots: 'C5–C7', blood: '旋肩胛动脉、胸背动脉', mv: ['sh.ir:S', 'sh.add:S', 'sh.ext:S'] },
+  // ── 上臂 ──
+  biceps: { roots: 'C5–C6', blood: '肱动脉肌支', mv: ['el.flex:P', 'fa.sup:P', 'sh.flex:S'] },
+  brachialis: { roots: 'C5–C6', blood: '肱动脉肌支、桡侧返动脉', mv: ['el.flex:P'] },
+  coracobrachialis: { roots: 'C5–C7', blood: '肱动脉肌支', mv: ['sh.flex:S', 'sh.add:S'] },
+  triceps: { roots: 'C6–C8', blood: '肱深动脉、旋肱后动脉', mv: ['el.ext:P', 'sh.ext:S|Long'] },
+  // ── 前臂与手 ──
+  brachioradialis: { roots: 'C5–C6', blood: '桡侧返动脉', mv: ['el.flex:P'] },
+  pronator_teres: { roots: 'C6–C7', blood: '尺动脉、桡动脉肌支', mv: ['fa.pro:P', 'el.flex:S'] },
+  supinator: { roots: 'C5–C6', blood: '桡侧返动脉、骨间返动脉', mv: ['fa.sup:P'] },
+  pronator_quadratus: { roots: 'C7–C8', blood: '骨间前动脉', mv: ['fa.pro:P'] },
+  wrist_flexors: { roots: 'C6–C8', blood: '桡动脉、尺动脉肌支', mv: ['wr.flex:P', 'wr.rad:S|radialis', 'wr.uln:P|ulnaris'] },
+  wrist_extensors: { roots: 'C6–C8', blood: '桡动脉、桡侧返动脉、骨间后动脉', mv: ['wr.ext:P', 'wr.rad:P|radialis', 'wr.uln:P|ulnaris'] },
+  finger_flexors: { roots: 'C7–T1', blood: '尺动脉、桡动脉、骨间前动脉', mv: ['fi.flex:P', 'wr.flex:S'] },
+  finger_extensors: { roots: 'C7–C8', blood: '骨间后动脉', mv: ['fi.ext:P', 'wr.ext:S'] },
+  apl_epb: { roots: 'C7–C8', blood: '骨间后动脉', mv: ['th.abd:P|Abductor', 'th.ext:S|Extensor', 'wr.rad:S'] },
+  fpl: { roots: 'C7–C8', blood: '骨间前动脉', mv: ['th.flex:P'] },
+  epl: { roots: 'C7–C8', blood: '骨间后动脉', mv: ['th.ext:P'] },
+  thenar: { roots: 'C8–T1', blood: '桡动脉掌浅支、掌深弓', mv: ['th.opp:P|Opponens', 'th.abd:P|Abductor', 'th.flex:S|Flexor', 'th.add:P|Adductor'] },
+  hypothenar: { roots: 'C8–T1', blood: '尺动脉深支', mv: ['fi.abd:S|Abductor'] },
+  interossei: { roots: 'C8–T1', blood: '掌深弓、掌心动脉', mv: ['fi.abd:P|Dorsal', 'fi.add:P|Palmar'] },
+  lumbricals: { roots: 'C8–T1', blood: '掌浅弓、掌深弓', mv: ['fi.flex:S', 'fi.ext:S'] },
+  // ── 髋部与骨盆 ──
+  gmax: { roots: 'L5–S2', blood: '臀上动脉、臀下动脉', mv: ['hip.ext:P', 'hip.er:P', 'hip.abd:S'] },
+  gmed: { roots: 'L4–S1', blood: '臀上动脉', mv: ['hip.abd:P', 'hip.ir:S', 'hip.er:S'] },
+  gmin: { roots: 'L4–S1', blood: '臀上动脉', mv: ['hip.abd:S', 'hip.ir:P'] },
+  tfl: { roots: 'L4–S1', blood: '旋股外侧动脉升支、臀上动脉', mv: ['hip.ir:P', 'hip.flex:S', 'hip.abd:S'] },
+  piriformis: { roots: 'L5–S2', blood: '臀上动脉、臀下动脉、阴部内动脉、旋股内侧动脉', mv: ['hip.er:P', 'hip.abd:S|Piriformis'] },
+  iliopsoas: { roots: 'L1–L3', blood: '腰动脉、髂腰动脉、旋髂深动脉', mv: ['hip.flex:P', 'pel.ant:P', 'tr.flex:S'] },
+  pelvic_floor: { roots: 'S2–S4', blood: '阴部内动脉、臀下动脉', mv: ['core.brace:P'] },
+  // ── 大腿 ──
+  rectus_femoris: { roots: 'L2–L4', blood: '旋股外侧动脉降支', mv: ['kn.ext:P', 'hip.flex:P', 'pel.ant:S'] },
+  quads_vasti: { roots: 'L2–L4', blood: '旋股外侧动脉、股深动脉、膝降动脉', mv: ['kn.ext:P'] },
+  sartorius: { roots: 'L2–L3', blood: '股动脉肌支', mv: ['hip.flex:S', 'hip.abd:S', 'hip.er:S', 'kn.flex:S', 'kn.tir:S'] },
+  adductors: { roots: 'L2–L4', blood: '闭孔动脉、股深动脉、旋股内侧动脉', mv: ['hip.add:P', 'hip.flex:S|longus|brevis|Pectineus', 'hip.ext:S|magnus', 'kn.flex:S|Gracilis'] },
+  hams_lat: { roots: 'L5–S2', blood: '股深动脉穿支', mv: ['kn.flex:P', 'kn.ter:P', 'hip.ext:P|Long', 'pel.post:S|Long'] },
+  hams_med: { roots: 'L5–S2', blood: '股深动脉穿支', mv: ['kn.flex:P', 'kn.tir:P', 'hip.ext:P', 'pel.post:S'] },
+  // ── 小腿与足 ──
+  gastrocnemius: { roots: 'S1–S2', blood: '腓肠动脉（腘动脉分支）', mv: ['an.pf:P', 'kn.flex:S'] },
+  soleus: { roots: 'S1–S2', blood: '胫后动脉、腓动脉、腘动脉', mv: ['an.pf:P'] },
+  tibialis_anterior: { roots: 'L4–L5', blood: '胫前动脉', mv: ['an.df:P', 'ft.inv:S', 'arch:S'] },
+  fibularis: { roots: 'L5–S1', blood: '腓动脉、胫前动脉', mv: ['ft.ev:P', 'an.pf:S|longus|brevis', 'an.df:S|tertius', 'arch:S|longus'] },
+  tibialis_posterior: { roots: 'L4–L5', blood: '胫后动脉、腓动脉', mv: ['ft.inv:P', 'arch:P', 'an.pf:S'] },
+  popliteus: { roots: 'L4–S1', blood: '膝下内侧、外侧动脉（腘动脉分支）', mv: ['kn.tir:P', 'kn.flex:S'] },
+  toe_flexors: { roots: 'S2–S3', blood: '胫后动脉、腓动脉', mv: ['toe.flex:P', 'an.pf:S', 'ft.inv:S', 'arch:S'] },
+  foot_intrinsic: { roots: 'S1–S3', blood: '足底内侧动脉、足底外侧动脉', mv: ['arch:P', 'toe.flex:S'] },
+  // ── 面部 ──
+  orbicularis_oculi: { roots: 'CN VII', blood: '面动脉、颞浅动脉、眼动脉分支', mv: ['face.eye:P'] },
+  corrugator_procerus: { roots: 'CN VII', blood: '眶上动脉、滑车上动脉、面动脉', mv: ['face.frown:P'] },
+  nasalis: { roots: 'CN VII', blood: '面动脉鼻外侧支、上唇动脉', mv: ['face.nose:P'] },
+  orbicularis_oris: { roots: 'CN VII', blood: '上唇动脉、下唇动脉（面动脉分支）', mv: ['face.pucker:P'] },
+  zygomaticus: { roots: 'CN VII', blood: '上唇动脉、面横动脉', mv: ['face.smile:P|major', 'face.lipup:S|minor'] },
+  levator_labii: { roots: 'CN VII', blood: '面动脉、眶下动脉', mv: ['face.lipup:P', 'face.nose:S|nasolabialis', 'face.smile:S|anguli'] },
+  risorius: { roots: 'CN VII', blood: '上唇动脉', mv: ['face.smile:S'] },
+  buccinator: { roots: 'CN VII', blood: '颊动脉（上颌动脉分支）、面动脉', mv: ['face.cheek:P'] },
+  mouth_depressors: { roots: 'CN VII', blood: '下唇动脉、颏动脉', mv: ['face.down:P'] },
+  mentalis: { roots: 'CN VII', blood: '下唇动脉、颏动脉', mv: ['face.chin:P'] },
+  // ── 眼部 ──
+  extraocular: { roots: 'CN III · CN IV · CN VI', blood: '眼动脉肌支', mv: ['eye.out:P|Lateral_rectus', 'eye.in:P|Medial_rectus', 'eye.up:P|Superior_rectus', 'eye.up:S|Inferior_oblique', 'eye.down:P|Inferior_rectus', 'eye.down:S|Superior_oblique'] },
+  levator_palpebrae: { roots: 'CN III（Müller 肌：交感神经）', blood: '眼动脉', mv: ['eye.open:P'] },
+};

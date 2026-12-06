@@ -153,6 +153,7 @@ body.no-en .en-txt{display:none!important}
 .lb-menu{display:flex;flex-direction:column;border-top:1px solid #e3e7ec}.lb-menu.hidden{display:none}
 .lb-menu button{border:none;border-radius:0;background:none;color:#1d2733;text-align:left;padding:7px 12px;font-size:12.5px}.lb-menu button:hover{background:#eaf2fc}
 #labelDot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#14b8d4;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.4);z-index:5;display:none;pointer-events:none}
+#toast.show{pointer-events:auto}
 #toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(20,24,30,.85);color:#fff;padding:6px 14px;border-radius:16px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:7}
 #toast.show{opacity:1}
 #drawCanvas{position:absolute;inset:0;display:none;z-index:8;cursor:crosshair;touch-action:none}
@@ -298,3 +299,40 @@ p.desc{font-size:14px;line-height:1.7;margin:4px 0}
   #animBar{right:calc(var(--sheetR,0px) + 8px)}
   #side{max-width:320px}
 }
+
+/* ───────── 学习面板 ───────── */
+.seg{display:flex;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:4px 0 10px}
+.seg button{flex:1;border:none;border-radius:0;background:transparent;color:var(--mut);padding:7px 4px;font-size:13px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--acc);color:#04121f;font-weight:600}
+.lsec{display:none}.lsec.on{display:block}
+.sw-P,.sw-S,.sw-A{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.sw-P{background:#14b8d4}.sw-S{background:#ff8a00}.sw-A{background:#ff4d8d}
+.lg{margin-left:8px;white-space:nowrap}
+#mvList details{border-bottom:1px solid var(--line);padding:6px 0}
+#mvList summary{cursor:pointer;font-size:14px;padding:4px 0}
+#mvList summary small{color:var(--mut);margin-left:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 4px}
+.chip{font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--txt)}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#04121f}
+.mv-card{background:#232833;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+.mv-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mv-head b{font-size:16px}.mv-head .seg{margin:0;flex:none}.mv-head .seg button{padding:4px 10px}
+.mv-role{margin:6px 0}.mv-role>b{font-size:13px}
+.mv-role .links{margin:4px 0 0}
+.lnk small{color:var(--mut);margin-left:2px}
+.lesson{display:block;width:100%;text-align:left;background:#232833;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px;color:var(--txt)}
+.lesson b{display:block;font-size:15px}.lesson span{display:block;color:var(--mut);font-size:13px;margin:3px 0}.lesson small{color:var(--acc)}
+.ls-top{display:flex;justify-content:space-between;padding-right:40px}
+.ls-prog{height:4px;background:var(--line);border-radius:2px;margin-top:6px}.ls-prog i{display:block;height:100%;background:var(--acc);border-radius:2px;transition:width .2s}
+.ls-text{font-size:14px;line-height:1.75;margin:6px 0}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin:8px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.ls-nav{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
+.ls-nav button{flex:1;min-height:40px}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;margin-right:4px;color:#04121f}
+.tag.tP{background:#14b8d4}.tag.tS{background:#ff8a00}
+ul.refs{padding-left:18px;margin:4px 0}ul.refs li{margin:4px 0;font-size:13px;line-height:1.5}ul.refs li span{display:block;color:var(--mut);font-size:12px}
+.verify{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
+.verify a,.ls-top+* a,ul.refs a{color:var(--acc)}
+#tabs button{min-width:0}

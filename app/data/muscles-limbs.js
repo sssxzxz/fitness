@@ -187,7 +187,7 @@ const LIMBS = [
   care: { release: '拇指在肘窝下方偏内侧按揉 60 秒。', stretch: ['st_wrist_flex'], strengthen: ['pron_sup'], daily: ['拧螺丝、拧毛巾等反复旋转动作适当减量。'] } },
 
 { id: 'supinator', zh: '旋后肌', en: 'Supinator', region: '前臂与手', bases: ['Supinator'],
-  origin: '肱骨外上髁、尺骨旋后肌嵴', insertion: '桡骨上 1/3 外侧面', nerve: '桡神经深支（骨间后神经，C6–C7）',
+  origin: '肱骨外上髁、尺骨旋后肌嵴', insertion: '桡骨上 1/3 外侧面', nerve: '桡神经深支（骨间后神经，C5–C6）',
   actions: ['前臂旋后（掌心转向上）'],
   tests: [T('伸肘抗阻旋后', '肘伸直、掌心朝下，他人握住手，你把掌心转向上。', '前臂外侧上段深处诱发痛 → 怀疑旋后肌。',
     D('站立，手臂伸直向前（伸肘可减少肱二头肌参与）。', ['他人握住你的手。', '你把掌心往上转，他人对抗 3–5 秒。'], '肘外侧下方深处诱发痛。', '无痛。'))],
@@ -558,7 +558,7 @@ const LIMBS = [
   care: { release: '俯卧屈膝，用手指轻揉膝窝下方 30–60 秒。', stretch: ['伸膝脚尖外转 20 秒'], strengthen: ['leg_curl'], daily: ['下坡时步子小一些、膝盖微屈。'] } },
 
 { id: 'toe_flexors', zh: '趾长屈肌与拇长屈肌', en: 'Flexor digitorum longus & Flexor hallucis longus', region: '小腿与足', bases: ['Flexor digitorum longus', 'Flexor hallucis longus'],
-  origin: '趾长屈肌：胫骨后面；拇长屈肌：腓骨后面下 2/3', insertion: '趾长屈肌：第 2–5 趾远节趾骨；拇长屈肌：大脚趾远节趾骨', nerve: '胫神经（L5–S2）',
+  origin: '趾长屈肌：胫骨后面；拇长屈肌：腓骨后面下 2/3', insertion: '趾长屈肌：第 2–5 趾远节趾骨；拇长屈肌：大脚趾远节趾骨', nerve: '胫神经（S2–S3）',
   actions: ['屈脚趾', '协助跖屈和支撑足弓', '走路蹬地（拇长屈肌）'],
   tests: [T('抗阻屈趾', '坐姿，把大脚趾（或其余脚趾）向下压，他人用手指在趾腹往上顶。', '小腿后内侧深处或足底诱发痛 → 怀疑趾长屈肌/拇长屈肌。',
     D('坐姿，脚放在地上或他人腿上。', ['把大脚趾末节用力向下压，他人在趾腹给向上阻力 3–5 秒。', '再对其余四趾重复。'], '小腿后面深处、内踝后方或足底诱发痛。', '无痛。'))],

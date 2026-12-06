@@ -7,17 +7,24 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>人体 3D 肌肉与身体观察系统</title>
 <link rel="stylesheet" href="style.css">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icons/favicon-64.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="身体观察">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
 <div id="app">
   <aside id="side">
-    <header class="brand"><b>身体观察</b><span>3D 解剖 · 肌肉确认 · 不适记录 · <span id="ver">v2.6</span></span><span id="acct"></span><button id="sideClose" aria-label="收起菜单" title="收起菜单">✕</button></header>
+    <header class="brand"><b>身体观察</b><span>3D 解剖 · 肌肉确认 · 不适记录 · <span id="ver">v2.7</span></span><span id="acct"></span><button id="sideClose" aria-label="收起菜单" title="收起菜单">✕</button></header>
     <nav class="tabs" id="tabs">
       <button data-tab="layers" class="on">图层</button>
       <button data-tab="focus">肌肉</button>
       <button data-tab="search">搜索</button>
+      <button data-tab="learn">学习</button>
       <button data-tab="train">训练</button>
       <button data-tab="logs">记录</button>
     </nav>
@@ -39,6 +46,12 @@
         <label class="chk"><input type="checkbox" id="optAO"> 环境光遮蔽（实验功能，更有立体感，较耗性能）</label>
         <label class="chk"><input type="checkbox" id="optHD"> 高精度模型（刷新后生效）</label>
       </div>
+      <h4 class="sec">离线与安装</h4>
+      <div class="group">
+        <p class="hint" id="pwaHint">用手机浏览器的「添加到主屏幕」，可以像 App 一样打开；打开过的内容没网时也能用。</p>
+        <div class="row"><button type="button" id="cacheAll">下载全部模型供离线使用</button><button type="button" id="installBtn" class="primary" hidden>安装到桌面 / 主屏幕</button></div>
+        <p class="hint" id="cacheProg"></p>
+      </div>
       <div class="help"><b>操作方法</b>
         <div class="desk">左键拖动：旋转 · 右键拖动 / Shift+左键：平移 · 滚轮：缩放<br><b>单击</b>选中（Ctrl/Shift 多选）· <b>双击</b>自动聚焦 · <b>长按</b>飞到结构<br>左侧工具栏：选择 / 隐藏 / 淡化工具、层次、搜索、绘图、撤销 / 重做 / 重置<br>按 <b>Shift + /</b> 查看全部快捷键</div>
         <div class="touch">单指：旋转 · 双指：平移 / 缩放<br>单击选中 · 双击聚焦 · 长按飞到结构<br>左侧工具栏：隐藏 / 淡化工具、层次、搜索、绘图、撤销、重置</div></div>
@@ -53,6 +66,24 @@
       <div class="row small bctl"><button type="button" id="bMode">树状</button><button type="button" id="bExpand" title="展开 / 折叠">展开/折叠</button>
         <select id="bFilter"><option value="all">全部结构</option><option value="visible">可见的</option><option value="hidden">已隐藏的</option></select></div>
       <div id="results"></div>
+    </section>
+    <section class="pane" id="pane-learn">
+      <div class="seg" id="learnNav"><button type="button" data-sec="lesson" class="on">课程</button><button type="button" data-sec="move">动作反查</button><button type="button" data-sec="nerve">按神经</button><button type="button" data-sec="refs">来源</button></div>
+      <div class="lsec on" data-sec="lesson">
+        <p class="hint">跟着步骤看：每一步自动转好视角、标出重点结构，讲解显示在详情面板里。</p>
+        <div id="lsList"></div>
+      </div>
+      <div class="lsec" data-sec="move">
+        <p class="hint">选一个关节动作，模型上标出：<span class="lg"><i class="sw-P"></i>主动肌</span><span class="lg"><i class="sw-S"></i>协同肌</span><span class="lg"><i class="sw-A"></i>拮抗肌</span></p>
+        <div id="mvList"></div>
+      </div>
+      <div class="lsec" data-sec="nerve">
+        <p class="hint">按神经或神经根节段找出它支配的肌肉，模型上一起标出。</p>
+        <label class="chk">神经 <select id="nfNerve"></select></label>
+        <label class="chk">节段（神经根） <select id="nfRoot"></select></label>
+        <div id="nfResult"></div>
+      </div>
+      <div class="lsec" data-sec="refs"><div id="refBody"></div></div>
     </section>
     <section class="pane" id="pane-train">
       <h4 class="sec">动作库</h4>
@@ -200,6 +231,9 @@
 <script src="data/care.js"></script>
 <script src="data/muscles-limbs.js"></script>
 <script src="data/muscles-small.js"></script>
+<script src="data/movements.js"></script>
+<script src="data/muscle-facts.js"></script>
+<script src="data/lessons.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

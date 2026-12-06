@@ -13,8 +13,9 @@ import { initFitness, loadWorkouts, careHTML, exercisesForBase, volumeByBase, re
 import { initExtras } from './extras.js';
 import { initLandmarks, toggleLandmarks, toggleAttachments, clearAttachments, attachmentsOn, boneWords } from './landmarks.js';
 import { initSection, setSection, sectionPlane } from './section.js';
-import { initAnim, play as playAnim, stop as stopAnim, hasAnim, refreshBounds } from './anim.js';
+import { initAnim, play as playAnim, stop as stopAnim, hasAnim, refreshBounds, registerAnim } from './anim.js';
 import { initMobile, mobileLayout, landscapeLayout } from './mobile.js';
+import { initLearn, entryMovesHTML, lookupMove } from './learn.js';
 
 const $ = s => document.querySelector(s);
 const MUSCLES = window.MUSCLES, ZH = { ...window.ZH_TERMS, ...(window.ZH_NAMES || {}), ...(window.ZH_NAMES2 || {}) };
@@ -258,10 +259,10 @@ const isFaded = m => m.userData.state === 'f' || layerFaded(m.userData);
 function applyStyles() {
   const vmax = volMap ? Math.max(1, ...Object.values(volMap)) : 1;
   for (const m of meshes) {
-    const u = m.userData, isSel = selected.has(m), isSec = secondary.has(m);
+    const u = m.userData, isSel = selected.has(m), isSec = secondary.has(m), tc = !isSel && !isSec ? tint.get(m) : null;
     m.visible = !isHidden(m);
-    if (isFaded(m) && !isSel && !isSec) { m.material = GHOST; m.renderOrder = 1; continue; }
-    const mat = u.mat; m.material = mat; m.renderOrder = isSel || isSec ? 2 : 0;
+    if (isFaded(m) && !isSel && !isSec && !tc) { m.material = GHOST; m.renderOrder = 1; continue; }
+    const mat = u.mat; m.material = mat; m.renderOrder = isSel || isSec || tc ? 2 : 0;
     if (heatMap && u.sys === 'muscular') {
       const hk = heatMap[byBase[u.base]?.id] ?? heatMap[u.base];
       const h = hk == null ? null : (u.side === 'l' ? hk.l : u.side === 'r' ? hk.r : Math.max(hk.l ?? -1, hk.r ?? -1, -1) < 0 ? null : Math.max(hk.l ?? 0, hk.r ?? 0));
@@ -270,9 +271,10 @@ function applyStyles() {
       const v = volMap[u.base];
       if (v) mat.color.setHSL(0.6 - 0.45 * Math.min(1, v / vmax), 0.85, 0.45); else mat.color.setRGB(0.5, 0.48, 0.47);
     } else mat.color.copy(u.color);
-    if (PREF.style !== 'real' && (isSel || isSec)) {   // 示意风格：选中的结构直接换成醒目的纯色
-      mat.color.copy(isSel ? HL : SEC); mat.emissive.copy(isSel ? HL : SEC); mat.emissiveIntensity = 0.25;
-    } else { mat.emissive.copy(isSel ? HL : isSec ? SEC : BLACK); mat.emissiveIntensity = isSel ? 0.85 : isSec ? 0.5 : 0; }
+    if (PREF.style !== 'real' && (isSel || isSec || tc)) {   // 示意风格：选中的结构直接换成醒目的纯色
+      const c = isSel ? HL : isSec ? SEC : tc;
+      mat.color.copy(c); mat.emissive.copy(c); mat.emissiveIntensity = 0.25;
+    } else { mat.emissive.copy(isSel ? HL : isSec ? SEC : tc || BLACK); mat.emissiveIntensity = isSel ? 0.85 : isSec || tc ? 0.5 : 0; }
   }
   requestRender(); updateHistoryButtons(); window.dispatchEvent(new Event('styles-changed'));
 }
@@ -294,6 +296,25 @@ const activeMeshes = () => meshes.filter(m => sysState[m.userData.sys].visible &
 function hideMeshes(list) { commit(list.map(m => [m, 'h'])); list.forEach(m => selected.delete(m)); if (!selected.size) deselect(); else applyStyles(); }
 let animFaded = [];   // 动画为看清深层肌肉而临时淡化的结构，退出时恢复
 function restoreAnimFade() { const back = animFaded.filter(m => m.userData.state === 'f'); animFaded = []; if (back.length) commit(back.map(m => [m, 'v'])); }
+// 学习功能的着色：P 主动肌（选中色）· S 协同肌（橙）· A 拮抗肌（粉），其余肌肉临时淡化
+const ANTA = new THREE.Color(0xff4d8d);
+let tint = new Map(), paintFaded = [];
+function clearPaint(apply = true) {
+  tint = new Map();
+  const back = paintFaded.filter(m => m.userData.state === 'f'); paintFaded = [];
+  if (back.length) commit(back.map(m => [m, 'v'])); else if (apply) applyStyles();
+}
+async function paint({ P = [], S = [], A = [], frame: doFrame = true, fade = true, fadeSys = ['muscular'], frameOn = null }) {
+  clearPaint(false);
+  const all = [...P, ...S, ...A];
+  for (const sys of new Set(all.map(m => m.userData.sys))) setSysVisible(sys, true);
+  if (!all.length) { setSelection([]); label.classList.add('hidden'); return; }
+  showMeshes(all.filter(m => m.userData.state !== 'v'));
+  tint = new Map(A.map(m => [m, ANTA]));
+  if (fade) { const keep = new Set(all); paintFaded = meshes.filter(m => fadeSys.includes(m.userData.sys) && m.userData.state === 'v' && !keep.has(m)); commit(paintFaded.map(m => [m, 'f'])); }
+  setSelection(P, P[0], S); label.classList.add('hidden');
+  if (doFrame) frame(frameOn || all, frameOn ? 4 : 1.7, true);
+}
 function fadeMeshes(list) { commit(list.map(m => [m, 'f'])); deselect(); }
 function fadeOthers(list) { const keep = new Set(list); commit(activeMeshes().filter(m => !keep.has(m)).map(m => [m, 'f']).concat(list.map(m => [m, 'v']))); }
 function isolate(list) { const keep = new Set(list); commit(meshes.filter(m => !keep.has(m)).map(m => [m, 'h']).concat(list.map(m => [m, 'v']))); frame(list, 1.8); }
@@ -308,9 +329,10 @@ function resetAll() {
 function setSelection(list, prim, sec = []) {
   selected = new Set(list); secondary = new Set(sec); primary = prim || list[0] || null; anchor = null; applyStyles(); updateLabel();
 }
-function deselect() { setSelection([]); closeInfo(); }
+function deselect() { tint = new Map(); setSelection([]); closeInfo(); }
 function partners(m) { const u = m.userData; return meshes.filter(x => x.userData.base === u.base && x.userData.sys === u.sys); }
 function selectMesh(m, { add = false, point = null, openPanel = PREF.autoInfo } = {}) {
+  if (tint.size) clearPaint(false);
   let list = PREF.bothSides ? partners(m) : [m];
   if (add) { const s = new Set(selected); const allIn = list.every(x => s.has(x)); list.forEach(x => allIn ? s.delete(x) : s.add(x)); list = [...s]; }
   setSelection(list, list.includes(m) ? m : list[0]);
@@ -332,7 +354,10 @@ function frame(list, pad = 1.6, autoDir = false) {
     if (out.length() < 0.02) out.set(0, 0, 1);
     dir = out.normalize().add(new THREE.Vector3(0, 0.15, 0)).normalize();
   }
-  const dist = Math.max(size * pad / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))), 0.22);
+  // 手机上详情面板盖住了一部分画面：按实际露出来的比例把镜头拉远，保证目标完整可见
+  const ins = overlayInsets(), cr = canvas.getBoundingClientRect();
+  const squeeze = Math.max(1, cr.height / Math.max(80, cr.height - ins.bottom), cr.width / Math.max(80, cr.width - ins.right));
+  const dist = Math.max(size * pad * squeeze / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))), 0.22);
   tween(c, c.clone().add(dir.multiplyScalar(dist)));
 }
 function tween(target, pos, ms = 450) {
@@ -644,9 +669,20 @@ function entryHTML(e) {
    ${careHTML(e)}
    <h3>与易混结构的区分</h3><ul>${e.diff.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
    <h3>常见不适表现</h3><p style="font-size:13px;line-height:1.6;margin:4px 0">${esc(e.refer)}</p>
-   <h3>解剖</h3><dl><dt>起点</dt><dd>${esc(e.origin)}</dd><dt>止点</dt><dd>${esc(e.insertion)}</dd><dt>神经支配</dt><dd>${esc(e.nerve)}${nervesOf(e).length ? `<div class="links">在模型中查看：${nervesOf(e).map(b => linkBtn('nervous', b)).join('')}</div>` : ''}</dd><dt>主要作用</dt><dd><ul>${e.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></dd></dl>
+   <h3>解剖</h3><dl><dt>起点</dt><dd>${esc(e.origin)}</dd><dt>止点</dt><dd>${esc(e.insertion)}</dd><dt>神经支配</dt><dd>${esc(e.nerve)}${nervesOf(e).length ? `<div class="links">在模型中查看：${nervesOf(e).map(b => linkBtn('nervous', b)).join('')}</div>` : ''}</dd><dt>主要作用</dt><dd><ul>${e.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></dd>${factsHTML(e)}</dl>
    <h3>常用训练动作</h3><ul>${e.train.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
-   ${historyHTML(e.id)}`;
+   ${historyHTML(e.id)}
+   ${verifyHTML(e)}`;
+}
+function factsHTML(e) {
+  const f = (window.MUSCLE_FACTS || {})[e.id]; if (!f) return '';
+  return `<dt>神经根</dt><dd>${esc(f.roots)}</dd><dt>主要血供</dt><dd>${esc(f.blood)}</dd>${entryMovesHTML(e.id)}`;
+}
+function verifyHTML(e) {   // 查证：直接在权威资料里搜这块肌肉
+  const q = encodeURIComponent(e.en.replace(/\s*\(.*?\)/g, ''));
+  const L = [['Wikipedia', `https://en.wikipedia.org/w/index.php?search=${q}`], ['Kenhub', `https://www.kenhub.com/en/search?q=${q}`],
+    ['TeachMeAnatomy', `https://teachmeanatomy.info/?s=${q}`], ['Physiopedia', `https://www.physio-pedia.com/index.php?search=${q}`]];
+  return `<p class="hint verify">查证（英文资料）：${L.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(' · ')}<br>内容为整理初稿，与教材不一致时以教材为准。</p>`;
 }
 function historyHTML(id) {
   const list = LOGS.filter(l => l.muscle === id).sort((a, b) => b.time.localeCompare(a.time));
@@ -661,6 +697,7 @@ function defHTML(base) {
 let curWhole = false, curInfo = null;
 function refreshInfo() {
   const st = $('#info').scrollTop;
+  if (curInfo?.learn) return;
   if (curInfo?.ex) import('./fitness.js').then(f => { f.showExercise(curInfo.ex); $('#info').scrollTop = st; });
   else if (primary) { showInfoForMesh(primary, curWhole); $('#info').scrollTop = st; }
 }
@@ -887,6 +924,30 @@ $('#tabs').onclick = e => {
   if (t === 'search') { window.__extras?.renderBrowser(); $('#q').focus(); }
 };
 $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
+// ───────── 离线 / 安装（PWA）─────────
+function initPWA() {
+  if (!('serviceWorker' in navigator) || !isSecureContext) { $('#pwaHint').textContent = '当前是本地网络地址（不是 https），浏览器不允许离线缓存和安装；线上版 sunzixian.top 可以。'; $('#cacheAll').hidden = true; return; }
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) toastAction('已更新到新版本', '刷新', () => location.reload()); });
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data?.type === 'cache-progress') $('#cacheProg').textContent = e.data.done < e.data.total ? `正在下载模型 ${e.data.done} / ${e.data.total}…` : '全部模型已下载，没网时也能看完整的 3D 模型。';
+  });
+  $('#cacheAll').onclick = async () => {
+    const reg = await navigator.serviceWorker.ready;
+    const urls = SYSTEMS.flatMap(s => [`models/${s.key}.glb`, ...(HD_AVAILABLE[s.key] && PREF.hd ? [`models/${s.key}_hd.glb`] : [])]).map(u => new URL(u, location.href).href);
+    $('#cacheProg').textContent = '开始下载…（约 50MB，建议连 Wi-Fi）';
+    reg.active?.postMessage({ type: 'cache-models', urls });
+  };
+  let deferred = null;   // 安卓 Chrome：可以直接弹出安装
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#installBtn').hidden = false; });
+  $('#installBtn').onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#installBtn').hidden = true; };
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('#pwaHint').textContent = '已经以 App 方式打开。打开过的内容没网时也能用。';
+}
+function toastAction(text, btn, fn) {
+  const el = $('#toast'); el.innerHTML = `${esc(text)} <button type="button" class="primary" style="margin-left:8px">${esc(btn)}</button>`;
+  el.querySelector('button').onclick = fn; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 12000);
+}
 function closeSideMobile() { if (mobileLayout()) $('#side').classList.remove('open'); }
 
 window.__dbg = { PREF, requestRender, renderNow, outline, get lowRes() { return lowRes; }, get perf() { return { slow, idleFrames, pr: renderer.getPixelRatio() }; }, composer, gtao, meshes, THREE, camera, controls, renderer, scene, sysState, loadSystem, commit, undo, redo, resetAll, setLayerLevel, get selected() { return selected; }, pick: (x, y) => pick({ clientX: x, clientY: y })?.userData.name, selectStructure: (s, b) => selectStructure(s, b), ready: () => !pending && sysState.muscular?.loaded && sysState.skeletal?.loaded };
@@ -912,7 +973,15 @@ window.__dbg = { PREF, requestRender, renderNow, outline, get lowRes() { return 
   initExtras({ SYSTEMS, SYS, INDEX, DEFS, MUSCLES, meshes, sysState, zhOf, loadSystem, setSysVisible, commit, isolate, fadeOthers, setSelection, frame,
     showInfoForMesh, selectEntry, closeSideMobile, PREF, controls, renderer, renderNow, toast });
   initSection({ renderer, scene, camera, meshes, requestRender, stage: $('#stage'), GHOST });
+  initPWA();
   initMobile({ closeInfo });
+  initLearn({ meshes, paint, clearPaint, gotoTab, closeSideMobile, view, closeInfo, registerAnim,
+    playAnim: (id, side) => playAnim(id, side),
+    nerveKeys: () => NERVE_MAP.map(([k]) => k),
+    ensureSystem: async k => { await loadSystem(k); setSysVisible(k, true); },
+    openEntry: id => { const e = MUSCLES.find(m => m.id === id); if (!e) return; clearPaint(false); selectEntry(e); closeSideMobile(); },
+    openExercise: id => { closeSideMobile(); import('./fitness.js').then(f => f.showExercise(id)); },
+    openLearnInfo: html => { openInfo(html); curInfo = { learn: true }; } });
   initLandmarks({ scene, camera, canvas, meshes, loadSystem, setSysVisible, requestRender, afterRender, getLayer: () => layerLevel, setLayerLevel, openInfo, zhOf, byBase, toast });
   initAnim({ meshes, meshByName, scene, camera, loadSystem, requestRender, setPhase,
     replaceMesh: (o, n) => { const i = meshes.indexOf(o); if (i >= 0) meshes[i] = n; meshByName.set(n.userData.name, n);
