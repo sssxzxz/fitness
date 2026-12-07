@@ -8,20 +8,37 @@ export const landscapeLayout = () => LAND_MQ.matches;
 let C;   // { closeInfo }
 
 // ───────── 手机返回键：先关掉最上层的面板，而不是离开网站 ─────────
+// 做法：只要有面板开着，就在浏览记录里垫一条「哨兵」记录（只垫一条，不管开了几个面板）。
+//   按返回键 → 浏览器退掉哨兵 → 我们关掉最上层的面板；如果还有面板开着，再垫一条。
+//   用按钮 / 点空白关掉最后一个面板 → 稍等片刻（等可能紧接着打开的下一个面板），确认当前停在哨兵上才撤掉它。
+// 这样「关菜单 → 马上开详情面板」这类连续操作不会把记录弄乱，也绝不会多退一步退出网站。
 const stack = [];          // [{ name, close }]
-let skipPop = 0;
+let skipPop = 0, backTimer = 0;
+const armed = () => !!history.state?.bodyOverlay;
+function arm() { if (!armed()) history.pushState({ ...(history.state || {}), bodyOverlay: 1 }, ''); }
 function opened(name, close) {
   if (!mobileLayout() || stack.some(s => s.name === name)) return;
   stack.push({ name, close });
-  history.pushState({ overlay: name }, '');
+  if (backTimer) { clearTimeout(backTimer); backTimer = 0; }   // 哨兵还在，接着用
+  arm();
 }
-function closed(name) {   // 用户用按钮 / 点空白关掉的：把对应的历史记录也退掉
+function closed(name) {   // 用户用按钮 / 点空白关掉的
   const i = stack.findIndex(s => s.name === name); if (i < 0) return;
-  stack.splice(i, 1); skipPop++; history.back();
+  stack.splice(i, 1);
+  if (stack.length) return;
+  clearTimeout(backTimer);
+  backTimer = setTimeout(() => {
+    backTimer = 0;
+    if (!stack.length && armed()) { skipPop++; history.back(); }   // 只撤掉自己的哨兵
+  }, 300);
 }
 addEventListener('popstate', () => {
   if (skipPop) { skipPop--; return; }
-  const top = stack.pop(); if (top) top.close();
+  // 用户按了返回键：哨兵已经被退掉
+  const top = stack.pop();
+  if (!top) return;
+  top.close();
+  if (stack.length) arm();
 });
 function watch(el, isOpen, name, close, attr = ['class']) {
   let was = isOpen();

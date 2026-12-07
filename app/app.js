@@ -613,7 +613,11 @@ addEventListener('keydown', e => {
 const drawing = () => document.body.classList.contains('drawing');
 
 // ───────── 信息面板 ─────────
-function closeInfo() { $('#info').classList.add('hidden'); requestAnimationFrame(resize); }
+function closeInfo() {
+  // 关掉课程 / 动作反查时，模型恢复原样（取消着色和临时淡化）
+  if (curInfo?.learn) { curInfo = null; if (tint.size || paintFaded.length) { clearPaint(); setSelection([]); } }
+  $('#info').classList.add('hidden'); requestAnimationFrame(resize);
+}
 $('#infoClose').onclick = () => closeInfo();
 function openInfo(html) { $('#infoBody').innerHTML = html; $('#info').classList.remove('hidden'); $('#info').scrollTop = 0; requestAnimationFrame(resize); }
 // ───────── 结构之间的跳转：肌肉 ↔ 神经、骨 ↔ 附着的肌肉 ─────────

@@ -2,7 +2,7 @@
 // - 页面、脚本、数据：先用缓存秒开，同时在后台从网上取新版（下次打开就是新版）
 // - 3D 模型（体积大、很少变）：有缓存就直接用
 // - 个人数据（/api/*、/media/*）：永远走网络，不缓存
-const VERSION = 'v2.7';
+const VERSION = 'v2.8';
 const SHELL = 'bo-shell-' + VERSION;
 const MODELS = 'bo-models-1';   // 模型文件更新时才改这个名字
 
